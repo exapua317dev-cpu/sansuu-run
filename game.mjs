@@ -1,6 +1,6 @@
-import {runners,bosses,reaction} from './cast.mjs?v=9b31280d37';
+import {runners,bosses,reaction} from './cast.mjs?v=ab9b009586';
 import * as T from './vendor/three.module.min.js';
-import {ringVolley,course,clean,problem,grade,runnerScale} from './engine.mjs?v=9b31280d37';
+import {bossTarget,remainingHp,ringVolley,course,clean,problem,grade,runnerScale} from './engine.mjs?v=ab9b009586';
 const $=id=>document.getElementById(id), panels=['start','quiz','result','boss','win'];
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const laneX=[-2.38,0,2.38], gateColors=[0xf9b1ca,0xffde87,0xa9ead5], gateCSS=['#f9bbd2','#ffe6a0','#bcefe0'];
@@ -148,14 +148,22 @@ function begin(){
  distance=0;runSpeed=0;lane=1;hero.position.x=0;hero.scale.setScalar(runnerScale(0));captured=0;bossTime=0;
  cloud.position.set(0,3,0);cloud.rotation.set(0,0,0);cloud.scale.setScalar(1);particles.visible=false;fx=0;
  selectCourse(state.limit);
- populate();show('run');counter();$('pop').textContent='';
+ populate();
+ questions=positions.map(()=>{
+   const q=problem(state.limit,Math.random,last);
+   last=q.key;
+   return q;
+ });
+ target=bossTarget(state.limit,new Set(rings.map(o=>o.z)).size,questions);
+ $('goalCount').textContent='もくひょう '+target+'こ';
+ show('run');counter();$('pop').textContent='';
 }
 function chooseLane(n){
  lane=Math.min(2,Math.max(0,n));
  if(mode==='quiz'||mode==='cross')[...$('answers').children].forEach((b,i)=>b.setAttribute('aria-current',String(lane===i)));
 }
 function quiz(){
- p=problem(state.limit,Math.random,last);last=p.key;
+ p=questions[state.question];
  $('question').textContent=p.a+' ＋ '+p.b+' ＝ ？';
  $('quizBadge').textContent='たしざんゲート '+(state.question+1)+' / '+positions.length;
  $('dots').replaceChildren();
@@ -183,7 +191,7 @@ function finishGate(passedLane){
  const {correct,state:next}=grade(state,p,p.numbers[passedLane]);
  const change=next.rings-state.rings;
  state=next;
- if(correct){captured=Math.max(captured,state.rings);burst(laneX[lane],1,-distance,1)}
+ if(correct){burst(laneX[lane],1,-distance,1)}
  show('run');
  counter();
  runSpeed=6.8;
@@ -268,11 +276,11 @@ window.addEventListener('keydown',e=>{
 });
 const ringBeam=group(0,0,0);
 ringBeam.visible=false;
-let volley, hp;
+let volley, hp, target, questions;
 function showHealth(value){
  hp=value;
  $('hp').textContent=value;
- $('hpBar').style.transform='scaleX('+(value/captured)+')';
+ $('hpBar').style.transform='scaleX('+(value/target)+')';
 }
 function flyRings(){
  let launched=0,hits=0,active=0;
@@ -294,10 +302,17 @@ function flyRings(){
    state.rings=captured-launched;
    counter();
  }
- if(hp!==captured-hits){
-   showHealth(captured-hits);
+ if(hp!==remainingHp(target,hits)){
+   showHealth(remainingHp(target,hits));
    $('bossText').textContent=hits+'こ ヒット！';
  }
+}
+function finishBattle(){
+ ringBeam.visible=false;
+ $('win').querySelector('h2').textContent=hp===0?'ボスを たおした！':'あと '+hp+'こ だったよ！';
+ $('winText').textContent='わっか '+captured+'こ ／ もくひょう '+target+'こ\n'+positions.length+'もん ちゅう '+state.score+'もん せいかい！';
+ show('win');
+ counter();
 }
 function reactToRings({hop,sway,turn,fall}){
  let x=0, rise=0, roll=0, stretch=0;
@@ -348,7 +363,8 @@ function frame(dt){
  if(distance>old){
    for(const o of rings){
       if(!o.taken&&o.l===lane&&Math.abs(o.z-distance)<1&&o.z>old-1&&Math.abs(hero.position.x-laneX[o.l])<.95){
-        o.taken=true;o.m.visible=false;state.rings++;captured=Math.max(captured,state.rings);
+        for(const other of rings)if(other.z===o.z){other.taken=true;other.m.visible=false}
+        state.rings++;
         counter();flash('わっか ＋1');burst(laneX[lane],.75,-distance,.72);
       }
    }
@@ -357,7 +373,7 @@ function frame(dt){
      show('boss');
      volley=ringVolley(state.rings);
      captured=volley.total;
-     showHealth(captured);
+     showHealth(target);
      bossTime=0;
      $('bossText').textContent=state.rings?volley.size+'こずつ とばすよ！':'おうえんの わっかが きたよ！';
      state.rings=captured;
@@ -385,7 +401,11 @@ function frame(dt){
    const previous=bossTime;
    bossTime+=dt;
    flyRings();
-   if(bossTime>=impact){
+   if(bossTime>=impact && hp>0){
+     if(previous<impact)$('bossText').textContent='あと '+hp+'こ で たおせるよ！';
+     if(!reduced)cloud.rotation.z=.12*Math.sin((bossTime-impact)*12)*Math.max(0,1-(bossTime-impact)*2);
+     if(bossTime>=impact+1.6)finishBattle();
+   }else if(bossTime>=impact){
      const pose=reaction(captured,bossTime-impact,reduced);
      if(previous<impact){
        burst(0,3,-end-5,1+.45*pose.beats);
@@ -396,9 +416,7 @@ function frame(dt){
        $('bossText').textContent='たおした！';
        if(!reduced)burst(.65,1,-end-5,1.5);
      }
-     if(pose.done){
-      ringBeam.visible=false;$('winText').textContent='とどけた わっか '+captured+'こ！\n'+positions.length+'もん ちゅう '+state.score+'もん せいかい！';show('win');counter();
-     }
+     if(pose.done)finishBattle();
    }
  }
  const isQuiz=mode==='quiz'||mode==='cross';
