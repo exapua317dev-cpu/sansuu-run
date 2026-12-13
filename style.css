@@ -107,3 +107,18 @@ main:has(#result:not([hidden])) :is(.logo,#trail,#pop){visibility:hidden}
 #refresh,#updateReady{background:transparent;color:#245b77;text-decoration:underline;font-size:14px;min-height:36px;margin-top:4px}
 #levels b{font-size:clamp(11px,3.2vw,13px);letter-spacing:-.04em}
 @media(max-width:420px){#trail{gap:6px}}
+
+body[data-mode="boss"] :is(.logo,#trail,#pop){visibility:hidden}
+#boss{position:absolute;inset:0;pointer-events:none}
+#health{
+ position:absolute;left:4vw;top:max(12px,env(safe-area-inset-top));
+ width:min(420px,calc(92vw - 138px));background:#192e52;color:white;
+ border:3px solid white;border-radius:18px;padding:6px 8px 9px;
+ box-shadow:0 4px #154d8755;text-align:center
+}
+#health h2{font-size:clamp(14px,4.5vw,22px);margin:0 0 5px}
+#hpTrack{background:#101e39;border-radius:12px;overflow:hidden}
+#hpBar{height:32px;transform-origin:left;background:linear-gradient(#fa5367,#c91e49)}
+#hpLabel{position:absolute;bottom:9px;left:0;width:100%;line-height:32px;font-size:18px;text-shadow:0 2px 3px #470c20}
+#hp{font-size:25px;font-variant-numeric:tabular-nums}
+#bossText{position:absolute;bottom:max(16px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);white-space:nowrap;background:#fffbed;border-radius:20px;padding:8px 20px;font-size:clamp(18px,5vw,28px);box-shadow:0 4px #154d8755}

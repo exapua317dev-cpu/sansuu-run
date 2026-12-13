@@ -1,6 +1,6 @@
-import {runners,bosses,reaction} from './cast.mjs?v=eb6abd611d';
+import {runners,bosses,reaction} from './cast.mjs?v=9b31280d37';
 import * as T from './vendor/three.module.min.js';
-import {course,clean,problem,grade,runnerScale} from './engine.mjs?v=eb6abd611d';
+import {ringVolley,course,clean,problem,grade,runnerScale} from './engine.mjs?v=9b31280d37';
 const $=id=>document.getElementById(id), panels=['start','quiz','result','boss','win'];
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const laneX=[-2.38,0,2.38], gateColors=[0xf9b1ca,0xffde87,0xa9ead5], gateCSS=['#f9bbd2','#ffe6a0','#bcefe0'];
@@ -266,9 +266,39 @@ window.addEventListener('keydown',e=>{
  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();chooseLane(lane+(e.key==='ArrowLeft'?-1:1))}
  if(e.key==='ArrowUp'&&$('waitGate').checked&&mode==='quiz'&&!(e.target instanceof HTMLButtonElement)){e.preventDefault();moveForward()}
 });
-const ringBeam=group(0,1.1,0);
-for(let i=0;i<7;i++)shape('torus',palette[i%5],[0,0,0],[.43,.43,.33],ringBeam);
+const ringBeam=group(0,0,0);
 ringBeam.visible=false;
+let volley, hp;
+function showHealth(value){
+ hp=value;
+ $('hp').textContent=value;
+ $('hpBar').style.transform='scaleX('+(value/captured)+')';
+}
+function flyRings(){
+ let launched=0,hits=0,active=0;
+ for(const shot of volley.shots){
+   if(bossTime<shot.launch)break;
+   launched++;
+   if(bossTime>=shot.hit){hits++;continue}
+   const m=ringBeam.children[active]??shape('torus',palette[active%palette.length],[0,0,0],[.36,.36,.3],ringBeam);
+   active++;
+   const t=(bossTime-shot.launch)/(shot.hit-shot.launch);
+   const arc=Math.sin(Math.PI*t);
+   m.position.set(hero.position.x*(1-t)+shot.offset*arc,1.3+1.7*t+(reduced?0:1.5*arc),-distance-(end+5-distance)*t);
+   m.rotation.y=reduced?0:arc*.85;
+   m.visible=true;
+ }
+ for(let i=active;i<ringBeam.children.length;i++)ringBeam.children[i].visible=false;
+ ringBeam.visible=active>0;
+ if(state.rings!==captured-launched){
+   state.rings=captured-launched;
+   counter();
+ }
+ if(hp!==captured-hits){
+   showHealth(captured-hits);
+   $('bossText').textContent=hits+'こ ヒット！';
+ }
+}
 function reactToRings({hop,sway,turn,fall}){
  let x=0, rise=0, roll=0, stretch=0;
  switch(enemy.motion){
@@ -325,9 +355,13 @@ function frame(dt){
    if(distance>=end-2.9){
      distance=end-2.9;
      show('boss');
-     captured=Math.max(1,state.rings);
+     volley=ringVolley(state.rings);
+     captured=volley.total;
+     showHealth(captured);
      bossTime=0;
-     $('bossText').textContent=state.rings?captured+'この わっかで チャレンジ！':'おうえんの わっかが きたよ！';
+     $('bossText').textContent=state.rings?volley.size+'こずつ とばすよ！':'おうえんの わっかが きたよ！';
+     state.rings=captured;
+     counter();
    }
  }
  const remaining=mode==='cross'?Math.max(0,gate-distance):Infinity;
@@ -347,20 +381,13 @@ function frame(dt){
   spark.forEach((m,i)=>{const f=(1-fx)*2.35,g=i*2.399;m.position.set(Math.cos(g)*f,.4+Math.sin(g)*f,Math.cos(i)*f*.4);m.scale.setScalar(.16*fx+.025)});
  }
  if(mode==='boss'){
-   const launch=.45, impact=launch+(reduced?.55:1.25);
+   const impact=volley.finish;
    const previous=bossTime;
    bossTime+=dt;
-   const n=Math.max(0,Math.min(1,(bossTime-launch)/(impact-launch)));
-   ringBeam.visible=n>0&&n<1;
-   ringBeam.children.forEach((m,i)=>{
-    const t=Math.max(0,Math.min(1,n*1.5-i*.06));m.position.set(hero.position.x*(1-t),1.2+t*1.95+Math.sin(t*Math.PI)*1.6,-distance-(end+5-distance)*t);
-    m.rotation.y=t*2.2+i*.4;
-   });
+   flyRings();
    if(bossTime>=impact){
      const pose=reaction(captured,bossTime-impact,reduced);
      if(previous<impact){
-       state.rings=0;
-       counter();
        burst(0,3,-end-5,1+.45*pose.beats);
        $('bossText').textContent=captured+'こ ヒット！';
      }
@@ -468,7 +495,9 @@ function fallbackRenderer(){
    if(opponent&&end-distance<far-nearest)queue.push([end+5,()=>drawModel(opponent)]);
    queue.push([distance,()=>drawModel(runner)]);
    queue.sort((a,b)=>b[0]-a[0]).forEach(o=>o[1]());
-   if(ringBeam.visible)ringBeam.children.forEach((m,i)=>discRing(m.position.x,m.position.y,m.position.z,.36,palette[i%5]!==undefined?'#'+palette[i%5].toString(16):'#ffd54a'));
+   if(ringBeam.visible)ringBeam.children.forEach((m,i)=>{
+     if(m.visible)discRing(m.position.x,m.position.y,m.position.z,.32,'#'+palette[i%palette.length].toString(16));
+   });
    if(particles.visible)spark.forEach(m=>disk(particles.position.x+m.position.x,particles.position.y+m.position.y,particles.position.z+m.position.z,.12*fx,'#'+m.material.color.getHexString()));
  }};
  canvas.dataset.renderer='canvas';

@@ -28,3 +28,18 @@ export function grade(state, p, answer){
 
 // Grow quickly at first, then taper off so the runner always fits the arch.
 export const runnerScale = rings => 1.05 + .68 * rings / (rings + 14);
+
+// Up to ten volleys. Stagger arrivals within a volley so HP counts down.
+export function ringVolley(rings){
+ const total=Math.max(1,rings);
+ const size=Math.ceil(total/10);
+ const flight=.66;
+ const shots=Array.from({length:total},(_,i)=>{
+   const slot=i%size;
+   const width=Math.min(size,total-i+slot);
+   const launch=.55+Math.floor(i/size)*.42;
+   const hit=launch+flight+.28*slot/width;
+   return {launch,hit,offset:(slot-(width-1)/2)*Math.min(.86,5/width)};
+ });
+ return {total,size,shots,finish:shots[total-1].hit};
+}
