@@ -1,3 +1,4 @@
+import {runners,bosses} from './cast.mjs';
 import * as T from './vendor/three.module.min.js';
 import {clean,problem,grade,runnerScale} from './engine.mjs';
 const $=id=>document.getElementById(id), panels=['start','quiz','result','boss','win'];
@@ -39,29 +40,41 @@ for(let n=0;n<18;n++){
 }
 const hero=group(0,0,0), toy=group(0,0,0,hero);
 shape('sphere',0x5fbcc4,[0,.009,0],[.63,.025,.46],hero);
-shape('sphere',0x27bdb0,[0,.81,0],[.53,.51,.40],toy);
-shape('sphere',0xffe682,[0,1.52,-.025],[.53,.46,.44],toy);
-shape('sphere',0xffa858,[-.37,1.9,-.02],[.19,.19,.17],toy);
-shape('sphere',0xffa858,[.37,1.9,-.02],[.19,.19,.17],toy);
-shape('box',0x842c9a,[0,.84,.34],[.47,.54,.24],toy);
-shape('torus',0xffc43b,[0,.88,.48],[.22,.22,.21],toy);
-for(const s of [-1,1]){
- shape('sphere',0x183c57,[s*.18,1.54,-.414],[.055,.08,.033],toy);
- shape('sphere',0xf99fb8,[s*.3,1.42,-.37],[.09,.062,.036],toy);
+function makeModel(parent,blocks){
+ const model=group(0,0,0,parent);
+ for(const [color,x,y,z,w,h,d] of blocks)shape('box',color,[x,y,z],[w,h,d],model);
+ model.visible=false;
+ return model;
 }
-const limbs=[];
-for(const s of [-1,1])limbs.push(shape('sphere',0xffbb55,[s*.25,.26,0],[.196,.18,.3],toy));
+const figures=runners.map(r=>makeModel(toy,r.blocks));
+let runner=figures[0],opponent,enemy;
+runner.visible=true;
+runners.forEach(({name,blocks},i)=>{
+ const label=document.createElement('label');
+ label.innerHTML='<input name="runner" type="radio" value="'+i+'"><span><canvas width="108" height="116"></canvas>'+name+'</span>';
+ label.firstChild.checked=i===0;
+ const ctx=label.querySelector('canvas').getContext('2d');
+ for(const [color,x,y,z,w,h] of [...blocks].sort((a,b)=>b[3]-a[3])){
+   ctx.fillStyle='#'+color.toString(16).padStart(6,'0');
+   ctx.fillRect(54-(x+w/2)*51,113-(y+h/2)*51,w*51,h*51);
+ }
+ $('runners').append(label);
+});
 const cloudBoss=group(0,0,-end-5);
 shape('cyl',0x9885df,[0,.2,0],[3.7,.32,3.7],cloudBoss);shape('cyl',0xffdc8f,[0,.43,0],[3.55,.15,3.55],cloudBoss);
 const cloud=group(0,3,0,cloudBoss);
-for(const [x,y,s] of [[-1.32,-.12,1.02],[1.32,-.12,1.02],[-.74,.54,1.08],[.71,.62,1.03],[0,-.18,1.51]])shape('sphere',0xfff8f5,[x,y,0],[s,s*.79,s*.72],cloud);
-for(const s of [-1,1]){
- shape('sphere',0x293968,[s*.49,.09,1.02],[.13,.20,.08],cloud);
- shape('sphere',0xf8a6c9,[s*.82,-.28,.90],[.22,.12,.09],cloud);
+const opponents=bosses.map(b=>makeModel(cloud,b.blocks));
+function pickCast(){
+ runner.visible=false;
+ runner=figures[Number(document.querySelector('input[name=runner]:checked').value)];
+ runner.visible=true;
+ const pool=bosses.filter(b=>b!==enemy);
+ enemy=pool[Math.floor(Math.random()*pool.length)];
+ if(opponent)opponent.visible=false;
+ opponent=opponents[bosses.indexOf(enemy)];
+ opponent.visible=true;
+ $('boss').querySelector('h2').textContent=enemy.name;
 }
-const smile=shape('torus',0x8d5979,[0,-.32,1.03],[.26,.15,.16],cloud);smile.geometry=new T.TorusGeometry(.76,.23,9,21,Math.PI);smile.rotation.z=Math.PI;
-shape('cyl',0xffc84a,[0,1.65,0],[.69,.33,.55],cloud);
-for(const x of [-.45,0,.45])shape('cone',0xffcf56,[x,2,0],[.47,.53,.56],cloud);
 const particles=group(0,0,0);
 const spark=[];
 for(let n=0;n<24;n++){const m=shape(n%3===0?'torus':'ico',[0xffcb45,0xff83aa,0x55d5be,0xf9f0ab,0x9b83f8][n%5],[0,0,0],[.16,.16,.16],particles);spark.push(m)}
@@ -104,6 +117,7 @@ function counter(){ $('count').textContent=state.rings;[...$('trail').children].
 function flash(str){$('pop').textContent=str;popUntil=timer+.85}
 function begin(){
  if(!gameOk)return;
+ pickCast();
  state=clean(Number(document.querySelector('input[name=level]:checked').value));
  distance=0;runSpeed=0;lane=1;hero.position.x=0;hero.scale.setScalar(runnerScale(0));captured=0;bossTime=0;
  cloud.rotation.set(0,0,0);cloud.scale.setScalar(1);particles.visible=false;fx=0;
@@ -161,7 +175,7 @@ $('play').onclick=begin;$('replay').onclick=begin;
 $('left').onclick=()=>chooseLane(lane-1);$('right').onclick=()=>chooseLane(lane+1);
 $('power').onclick=()=>{
  if(mode!=='boss')return;bossTime=.001;$('power').disabled=true;
- $('bossText').textContent='くもの おうさまに  とどけ！';
+ $('bossText').textContent=enemy.name+'に とどけ！';
  if(state.rings===0)state.rings=1;
  captured=state.rings;counter();
 };
@@ -244,7 +258,7 @@ function frame(dt){
  const run=distance>old;
  toy.position.y=run&&!reduced?Math.abs(Math.sin(timer*15))*.12:0;
  toy.rotation.z=run&&!reduced?(hero.position.x-laneX[lane])*.12:0;
- limbs.forEach((m,i)=>{m.position.z=run&&!reduced?Math.sin(timer*15+i*Math.PI)*.17:0});
+ runner.children.slice(0,2).forEach((m,i)=>{m.position.z=run&&!reduced?Math.sin(timer*15+i*Math.PI)*.17:0});
  for(const o of rings){o.m.rotation.y=reduced?.12:Math.sin(timer*2+o.z)*.38;o.m.visible=!o.taken&&Math.abs(distance-o.z)<68;}
  cloud.position.y=3+(reduced?0:Math.sin(timer*2.2)*.18);
  if(fx>0){
@@ -336,22 +350,30 @@ function fallbackRenderer(){
        poly([xy(x-1.06,archHeight-.165,z),xy(x+1.06,archHeight-.165,z),xy(x+1.06,archHeight+.165,z),xy(x-1.06,archHeight+.165,z)],col);
      })]);
    });
-   if(end-distance<far-nearest)queue.push([end+5,()=>{
-     const z=-end-5,y=cloud.position.y,scale=cloud.scale.x;
-     for(const [x,dy,r] of [[-1.2,-.15,1],[1.2,-.15,1],[-.7,.51,.95],[.7,.56,.95],[0,0,1.26]])disk(x*scale,y+dy*scale,z,r*scale,'#fff8f4');
-     for(const x of [-.47,.47]){disk(x,y+.16,z+1,.13,'#263957');disk(x*1.7,y-.24,z+1,.18,'#f5a2c6')}
-     disk(0,y+1.56,z,.58,'#ffce51');disk(0,y-.36,z+1,.125,'#a46786');
-   }]);
-   queue.push([distance,()=>{
-    const x=hero.position.x,z=-distance,a=toy.position.y,k=hero.scale.x;
-    const part=(dx,y,dz,r,color)=>disk(x+dx*k,(y+a)*k,z+dz*k,r*k,color);
-    for(const s of [-1,1])part(s*.24,.23,0,.18,'#ffbb55');
-    part(0,.81,0,.49,'#2abaac');
-    part(0,1.45,0,.47,'#ffdf77');
-    for(const s of [-1,1])part(s*.34,1.8,0,.17,'#fda859');
-    part(0,.89,.28,.32,'#8d49ac');
-    discRing(x,(.88+a)*k,z+.34*k,.19*k,'#ffcf4c');
-   }]);queue.sort((a,b)=>b[0]-a[0]).forEach(o=>o[1]());
+   // Project the same blocks used by WebGL, painting distant faces first.
+   function drawModel(model){
+     model.updateWorldMatrix(true,true);
+     const pieces=model.children.map(mesh=>{
+       const center=new T.Vector3().setFromMatrixPosition(mesh.matrixWorld);
+       return {mesh,depth:center.applyMatrix4(cam.matrixWorldInverse).z};
+     });
+     for(const {mesh} of pieces.sort((a,b)=>a.depth-b.depth)){
+       const corners=[];
+       for(let i=0;i<8;i++){
+         point.set((i&1)-.5,((i>>1)&1)-.5,(i>>2)-.5).applyMatrix4(mesh.matrixWorld);
+         corners.push(xy(point.x,point.y,point.z));
+       }
+       const color=mesh.material.color;
+       const face=(ids,shade)=>poly(ids.map(i=>corners[i]),'#'+color.clone().multiplyScalar(shade).getHexString());
+       face([0,2,6,4],.68);
+       face([1,3,7,5],.76);
+       face([2,3,7,6],1.25);
+       face([4,5,7,6],1);
+     }
+   }
+   if(opponent&&end-distance<far-nearest)queue.push([end+5,()=>drawModel(opponent)]);
+   queue.push([distance,()=>drawModel(runner)]);
+   queue.sort((a,b)=>b[0]-a[0]).forEach(o=>o[1]());
    if(ringBeam.visible)ringBeam.children.forEach((m,i)=>discRing(m.position.x,m.position.y,m.position.z,.36,palette[i%5]!==undefined?'#'+palette[i%5].toString(16):'#ffd54a'));
    if(particles.visible)spark.forEach(m=>disk(particles.position.x+m.position.x,particles.position.y+m.position.y,particles.position.z+m.position.z,.12*fx,'#'+m.material.color.getHexString()));
  }};

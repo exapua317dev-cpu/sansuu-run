@@ -51,12 +51,22 @@ main:has(#result:not([hidden])) :is(.logo,#trail,#pop){visibility:hidden}
   7%,90%{opacity:1;transform:translateY(0)}
  }
 }
-#levels{border:0;margin:10px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
-#levels legend{font-size:14px;margin:auto;padding-bottom:5px}
-#levels label{cursor:pointer;position:relative}
-#levels input{position:absolute;opacity:0}
-#levels span{display:block;border:2px solid #bedce6;border-radius:14px;background:#fff;font-size:clamp(13px,3.8vw,16px);padding:6px 0}
-#levels b{display:block;font-size:13px}
-#levels input:checked+span{background:#d8f4eb;color:#095449;border-color:#107e6e;box-shadow:0 2px #107e6e}
-#levels input:focus-visible+span{outline:3px solid #173d67}
+:is(#levels,#runners){border:0;margin:10px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+:is(#levels,#runners) legend{font-size:14px;margin:auto;padding-bottom:5px}
+:is(#levels,#runners) label{cursor:pointer;position:relative}
+:is(#levels,#runners) input{position:absolute;opacity:0}
+:is(#levels,#runners) span{display:block;border:2px solid #bedce6;border-radius:14px;background:#fff;font-size:clamp(13px,3.8vw,16px);padding:6px 0}
+:is(#levels,#runners) b{display:block;font-size:13px}
+:is(#levels,#runners) input:checked+span{background:#d8f4eb;color:#095449;border-color:#107e6e;box-shadow:0 2px #107e6e}
+:is(#levels,#runners) input:focus-visible+span{outline:3px solid #173d67}
 #settings{background:transparent;color:#145f59;margin-top:8px;min-height:44px;text-decoration:underline}
+
+#runners canvas{display:block;margin:auto;width:54px;height:58px;image-rendering:pixelated}
+#runners span{padding:3px 0}
+@media(max-height:650px){
+ #start .badge,#start small{display:none}
+ #start h1{font-size:30px;margin:2px}
+ #runners canvas{width:42px;height:46px}
+ #levels,#runners{margin-top:5px}
+ #start .main{margin-top:0}
+}
