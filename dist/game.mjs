@@ -1,6 +1,6 @@
-import {runners,bosses,reaction} from './cast.mjs?v=ab9b009586';
+import {runners,bosses,reaction} from './cast.mjs?v=d2aa947181';
 import * as T from './vendor/three.module.min.js';
-import {bossTarget,remainingHp,ringVolley,course,clean,problem,grade,runnerScale} from './engine.mjs?v=ab9b009586';
+import {bossTarget,remainingHp,ringVolley,course,clean,problem,grade,runnerScale} from './engine.mjs?v=d2aa947181';
 const $=id=>document.getElementById(id), panels=['start','quiz','result','boss','win'];
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const laneX=[-2.38,0,2.38], gateColors=[0xf9b1ca,0xffde87,0xa9ead5], gateCSS=['#f9bbd2','#ffe6a0','#bcefe0'];
@@ -10,7 +10,7 @@ let state=clean(), mode='start', lane=1, distance=0, p=null, last='', rings=[], 
 let renderer, gameOk=true;
 try{renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'low-power'});}
 catch{renderer=fallbackRenderer();}
-const scene=new T.Scene();scene.background=new T.Color('#78d6f3');scene.fog=new T.FogExp2(0xc0f0fc,0.016);
+const scene=new T.Scene();scene.background=new T.Color('#64b6fa');scene.fog=new T.FogExp2(0xc0f0fc,0.016);
 const camera=new T.PerspectiveCamera(54,1,.18,125);
 const mats=new Map(), geos={box:new T.BoxGeometry(1,1,1),sphere:new T.SphereGeometry(1,16,12),torus:new T.TorusGeometry(0.76,.23,9,21),cone:new T.ConeGeometry(.6,1,5),cyl:new T.CylinderGeometry(1,1,1,18),ico:new T.IcosahedronGeometry(1,0)};
 function shape(type,color,xyz,scale,group=scene){
@@ -20,24 +20,48 @@ function shape(type,color,xyz,scale,group=scene){
 function group(x,y,z,parent=scene){const g=new T.Group();g.position.set(x,y,z);parent.add(g);return g}
 scene.add(new T.HemisphereLight(0xf6fcff,0x7bb6c0,2.5));
 const light=new T.DirectionalLight(0xfff2d1,2.25);light.position.set(-4,9,5);scene.add(light);
-const world=group(0,0,0);
+const world=group(0,0,0), islands=[];
 for(let n=0;n<Math.ceil((longest.end+45)/12);n++){
-  const z=5-n*12, section=Math.floor(n/4)%5;
-  shape('box',[0xf6af87,0xb59bea,0x75cfb2,0xeb9bb8,0xf9bf77][section], [0,-.60,z],[8.25,1,12],world);
-  shape('box',n%2?0xffedc4:0xfff2d1,[0,-.085,z],[7.88,.19,12.01],world);
-  for(const x of [-4,4])shape('box',[0xf68a9f,0x9f8bdb,0x65c4af][n%3],[x,.09,z],[.25,.25,12],world);
-  for(const x of [-1.18,1.18])for(let k=0;k<4;k++)shape('box',0xe6c484,[x,.017,z-4.7+k*3],[.075,.018,1.13],world);
-  for(const s of [-1,1]){
-    const x=s*(6.8+(n*3)%5),j=(n%4)*.33;
-    const island=group(x,-.3,z+2,world);
-    shape('cone',n%2?0x957ce0:0xf096a6,[0,-1.35,0],[4,2.6,4],island).rotation.z=Math.PI;
-    shape('cyl',n%2?0x90e0bf:0xffd064,[0,.08,0],[2.47,.4,2.47],island);
-    shape('cyl',0xf4e2a4,[0,.71,0],[.22,1.6,.22],island);
-    shape('sphere',n%2?0x72c9ed:0xe986bf,[0,1.94+j,0],[1.13,1.22+j,1.12],island);
-    shape('sphere',0xffffff,[.7,2.3+j,.53],[.22,.22,.20],island);
-    const cloud=group(s*(12+(n*7)%10),1+n%5,z-7,world);
-    for(let k=0;k<4;k++)shape('sphere',0xf1faff,[k*1.25,Math.sin(k*1.4)*.39,0],[1.25, .58+(k%2)*.38,1.03],cloud);
+  const z=5-n*12;
+  shape('box',0x825237,[0,-.64,z],[9,1,12],world);
+  for(let k=0;k<4;k++){
+    const t=z-4.5+k*3;
+    shape('box',k%2?0xd5a363:0xe2b576,[0,-.09,t],[7.48,.2,2.96],world);
+    for(const s of [-1,1]){
+      shape('box',0x976437,[s*1.18,.017,t],[.10,.018,1.15],world);
+      shape('box',k%2?0x68af37:0x87c537,[s*4.2,.01,t],[.92,.32,3],world);
+      shape('box',0xb8df54,[s*4.13,.18,t+.55],[.35,.04,.42],world);
+    }
   }
+  for(const s of [-1,1]){
+    const island=group(s*(7.6+n%3),-.15,z+2*s,world);
+    islands.push(island);
+    const block=(col,x,y,t,w,h,d)=>shape('box',col,[x,y,t],[w,h,d],island);
+    block(0x525464,0,-2.3,0,3,1.8,3);
+    block(0x925637,0,-1,0,5,1.5,5);
+    block(0x71ba34,0,-.05,0,5.2,.55,5.2);
+    block(0x38e4dd,-.6,-2,1.52,.6,.5,.1);
+    block(0x38e4dd,.02,-2.5,1.52,.42,.46,.1);
+    const autumn=(n+s)%4===0;
+    block(0x714424,0,1.7,0,.94,3,.94);
+    block(autumn?0xd76221:0x237640,0,3,0,3.6,1.6,3.4);
+    block(autumn?0xffaa20:0x54a536,0,4.3,0,2.6,1.1,2.6);
+    block(autumn?0xffcf36:0x90cf32,0,5.1,0,1.4,.6,1.4);
+    block(0xffedd2,-s*1.55,.52,1.4,.38,.65,.38);
+    block(0xe84229,-s*1.55,.94,1.4,.9,.36,.9);
+    block(0xfaffff,s*6,6+n%4,-5,8,.65,3);
+    block(0xfaffff,s*7,6.6+n%4,-5,3,.6,3);
+  }
+}
+// Batch static terrain into one draw call while retaining the island models for Canvas.
+if(renderer.isWebGLRenderer){
+  const tiles=[];
+  world.traverse(o=>{if(o.isMesh)tiles.push(o)});
+  world.updateMatrixWorld(true);
+  const terrain=new T.InstancedMesh(geos.box,new T.MeshLambertMaterial(),tiles.length);
+  tiles.forEach((o,i)=>{terrain.setMatrixAt(i,o.matrixWorld);terrain.setColorAt(i,o.material.color)});
+  scene.remove(world);
+  scene.add(terrain);
 }
 const hero=group(0,0,0), toy=group(0,0,0,hero);
 shape('sphere',0x5fbcc4,[0,.009,0],[.63,.025,.46],hero);
@@ -62,7 +86,7 @@ runners.forEach(({name,blocks},i)=>{
  $('runners').append(label);
 });
 const cloudBoss=group(0,0,-end-5);
-shape('cyl',0x9885df,[0,.2,0],[3.7,.32,3.7],cloudBoss);shape('cyl',0xffdc8f,[0,.43,0],[3.55,.15,3.55],cloudBoss);
+shape('box',0x394759,[0,.2,0],[7.4,.32,7.4],cloudBoss);shape('box',0xf9be42,[0,.43,0],[7.1,.15,7.1],cloudBoss);
 const cloud=group(0,3,0,cloudBoss);
 const opponents=bosses.map(b=>makeModel(cloud,b.blocks));
 function pickCast(){
@@ -78,7 +102,7 @@ function pickCast(){
 }
 const particles=group(0,0,0);
 const spark=[];
-for(let n=0;n<24;n++){const m=shape(n%3===0?'torus':'ico',[0xffcb45,0xff83aa,0x55d5be,0xf9f0ab,0x9b83f8][n%5],[0,0,0],[.16,.16,.16],particles);spark.push(m)}
+for(let n=0;n<24;n++){const m=shape(n%3===0?'torus':'box',[0xffcb45,0xff83aa,0x55d5be,0xf9f0ab,0x9b83f8][n%5],[0,0,0],[.16,.16,.16],particles);spark.push(m)}
 particles.visible=false;
 const archHeight=4.1, postX=1.12, postWidth=.16;
 function buildGate(i){
@@ -452,7 +476,7 @@ function fallbackRenderer(){
  render(_,cam){
    cam.updateMatrixWorld(true);
    c.setTransform(ratio,0,0,ratio,0,0);
-   const sky=c.createLinearGradient(0,0,0,h);sky.addColorStop(0,'#68d2f1');sky.addColorStop(1,'#e7fcf6');c.fillStyle=sky;c.fillRect(0,0,w,h);
+   const sky=c.createLinearGradient(0,0,0,h);sky.addColorStop(0,'#519ef5');sky.addColorStop(1,'#e7fcf6');c.fillStyle=sky;c.fillRect(0,0,w,h);
    function xy(x,y,z){
      inverse.set(x,y,z).applyMatrix4(cam.matrixWorldInverse);
      if(inverse.z>-.3)return null;
@@ -464,24 +488,19 @@ function fallbackRenderer(){
    function oval(x,y,rx,ry,col){c.beginPath();c.fillStyle=col;c.ellipse(x,y,Math.max(.1,rx),Math.max(.1,ry),0,0,7);c.fill()}
    function disk(x,y,z,r,color){const q=xy(x,y,z),edge=xy(x+r,y,z);if(!q||!edge)return;const s=Math.abs(edge[0]-q[0]);oval(q[0],q[1],s,s,color)}
    function discRing(x,y,z,r,color){const q=xy(x,y,z),edge=xy(x+r,y,z);if(!q||!edge)return;const s=Math.abs(edge[0]-q[0]);c.beginPath();c.strokeStyle=color;c.lineWidth=Math.max(2,s*.42);c.ellipse(q[0],q[1],s,s*1.03,0,0,7);c.stroke()}
-   for(let i=0;i<12;i++){
-     const x=(i*131%Math.max(1,w))+10,y=45+i%4*h*.055,r=18+i%3*7;
-     for(let j=0;j<3;j++)oval(x+j*r*.94,y+(j%2)*r*.23,r,r*.6,'#f2fcfe');
-   }
    const nearest=distance-5, far=distance+97;
-   for(let d=Math.floor(far);d>nearest;d-=3){
+   for(let d=Math.ceil(far/3)*3;d>nearest;d-=3){
      const n=Math.max(nearest,d-3);
-     quad(-4.15,4.15,n,d,'#f2ba94');
-     quad(-3.92,3.92,n,d,d%2?'#ffedbb':'#fff2d1');
-     for(const x of [-4,4])quad(x-.1,x+.1,n,d,d%2?'#ed8caa':'#a38be1');
-     for(const x of [-1.18,1.18])quad(x-.038,x+.038,n,n+Math.min(d-n,1.1),'#d9b87a');
-     if(d%4===0)for(const sign of [-1,1]){
-       const x=sign*(8+Math.abs(d)%5),z=-d;
-       disk(x,-.75,z,1.7,d%8?'#94dbc0':'#c4a8ee');
-       disk(x,1.25,z,.88,d%8?'#ed91b6':'#77cce6');
-     }
+     quad(-4.65,4.65,n,d,d%2?'#78bd3a':'#99d442');
+     quad(-3.74,3.74,n,d,'#956533');
+     quad(-3.74,3.74,n,d-.04,d%2?'#e6b878':'#f2cd92');
+     for(const x of [-1.18,1.18])quad(x-.05,x+.05,n,n+Math.min(d-n,1.1),'#ab763f');
    }
    const queue=[];
+   for(const island of islands){
+     const d=-island.position.z;
+     if(d>nearest&&d<far)queue.push([d,()=>drawModel(island)]);
+   }
    for(const o of rings)if(!o.taken&&o.z>distance-3&&o.z<far)queue.push([o.z,()=>discRing(laneX[o.l],.78,-o.z,.38,'#'+o.m.material.color.getHexString())]);
    gates.forEach((g,i)=>{ const z=-positions[i];if(g.visible&&positions[i]>distance-3&&positions[i]<far)
      queue.push([positions[i],()=>g.children.forEach((_,j)=>{
