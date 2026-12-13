@@ -30,3 +30,4 @@ body[data-mode="cross"] #guide{display:none}
  #dots{margin:2px 0}
 }
 #quiz{position:absolute;inset:0;touch-action:none}
+.pace{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;font-size:clamp(13px,4vw,16px);cursor:pointer}.pace input{width:20px;height:20px;accent-color:#107e6e}
