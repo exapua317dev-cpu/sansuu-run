@@ -1,6 +1,6 @@
 import {runners,bosses,reaction} from './cast.mjs?v=react1';
 import * as T from './vendor/three.module.min.js';
-import {clean,problem,grade,runnerScale} from './engine.mjs?v=23ac4c2';
+import {clean,problem,grade,runnerScale} from './engine.mjs?v=big1';
 const $=id=>document.getElementById(id), panels=['start','quiz','result','boss','win'];
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const laneX=[-2.38,0,2.38], gateColors=[0xf9b1ca,0xffde87,0xa9ead5], gateCSS=['#f9bbd2','#ffe6a0','#bcefe0'];
@@ -79,13 +79,13 @@ const particles=group(0,0,0);
 const spark=[];
 for(let n=0;n<24;n++){const m=shape(n%3===0?'torus':'ico',[0xffcb45,0xff83aa,0x55d5be,0xf9f0ab,0x9b83f8][n%5],[0,0,0],[.16,.16,.16],particles);spark.push(m)}
 particles.visible=false;
-const archHeight=3.3;
+const archHeight=4.1, postX=1.12, postWidth=.16;
 function buildGate(i){
  const g=group(0,0,-positions[i]);
  for(let j=0;j<3;j++){
    const arch=group(laneX[j],0,0,g);
-   for(const s of [-1,1])shape('box',gateColors[j],[s*.95,archHeight/2,0],[.24,archHeight,.39],arch);
-   shape('box',gateColors[j],[0,archHeight,0],[2.14,.33,.38],arch);
+   for(const s of [-1,1])shape('box',gateColors[j],[s*postX,archHeight/2,0],[postWidth,archHeight,.39],arch);
+   shape('box',gateColors[j],[0,archHeight,0],[2.38,.33,.38],arch);
    shape('box',gateColors[j],[0,.03,0],[2,.066,.91],arch);
  }
  gates.push(g);
@@ -113,7 +113,13 @@ function show(m){
  panels.forEach(id=>$(id).hidden=id!==m && !(id==='quiz'&&m==='cross'));
  $('control').hidden=m!=='run';
 }
-function counter(){ $('count').textContent=state.rings;[...$('trail').children].forEach((el,i)=>el.classList.toggle('done',i<state.question||i===3&&mode==='win'))}
+function counter(){
+ const count=$('count');
+ if(!reduced && state.rings>Number(count.textContent)){
+   count.animate([{transform:'scale(1)'},{transform:'scale(1.18)'},{transform:'scale(1)'}],260);
+ }
+ count.textContent=state.rings;
+ [...$('trail').children].forEach((el,i)=>el.classList.toggle('done',i<state.question||i===3&&mode==='win'))}
 function flash(str){$('pop').textContent=str;popUntil=timer+.85}
 function begin(){
  if(!gameOk)return;
@@ -320,7 +326,9 @@ function frame(dt){
  const isQuiz=mode==='quiz'||mode==='cross';
  cameraBlend=T.MathUtils.damp(cameraBlend,Number(isQuiz),9,dt);
  const gateFov=2*Math.atan(Math.max(.52,.30/camera.aspect))*180/Math.PI;
- camera.fov=T.MathUtils.lerp(54,gateFov,cameraBlend);
+ // Keep the outer runner inside the viewport even on tall phones.
+ const runFov=2*Math.atan(Math.max(.51,.274/camera.aspect))*180/Math.PI;
+ camera.fov=T.MathUtils.lerp(runFov,gateFov,cameraBlend);
  camera.updateProjectionMatrix();
  const portrait=camera.aspect<1?1:cameraBlend;
  camera.position.set(hero.position.x*.15,6.8+.9*portrait,-distance+(9+.8*portrait));
@@ -381,8 +389,8 @@ function fallbackRenderer(){
    for(const o of rings)if(!o.taken&&o.z>distance-3&&o.z<far)queue.push([o.z,()=>discRing(laneX[o.l],.78,-o.z,.38,'#'+o.m.material.color.getHexString())]);
    gates.forEach((g,i)=>{ const z=-positions[i];if(g.visible&&positions[i]>distance-3&&positions[i]<far)
      queue.push([positions[i],()=>g.children.forEach((_,j)=>{
-       const x=laneX[j],col=gateCSS[j];for(const t of [-.95,.95])poly([xy(x+t-.12,0,z),xy(x+t+.12,0,z),xy(x+t+.12,archHeight,z),xy(x+t-.12,archHeight,z)],col);
-       poly([xy(x-1.06,archHeight-.165,z),xy(x+1.06,archHeight-.165,z),xy(x+1.06,archHeight+.165,z),xy(x-1.06,archHeight+.165,z)],col);
+       const x=laneX[j],col=gateCSS[j];for(const t of [-postX,postX])poly([xy(x+t-postWidth/2,0,z),xy(x+t+postWidth/2,0,z),xy(x+t+postWidth/2,archHeight,z),xy(x+t-postWidth/2,archHeight,z)],col);
+       poly([xy(x-1.19,archHeight-.165,z),xy(x+1.19,archHeight-.165,z),xy(x+1.19,archHeight+.165,z),xy(x-1.19,archHeight+.165,z)],col);
      })]);
    });
    // Project the same blocks used by WebGL, painting distant faces first.
