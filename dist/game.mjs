@@ -1,4 +1,4 @@
-import {runners,bosses} from './cast.mjs?v=23ac4c2';
+import {runners,bosses,reaction} from './cast.mjs?v=react1';
 import * as T from './vendor/three.module.min.js';
 import {clean,problem,grade,runnerScale} from './engine.mjs?v=23ac4c2';
 const $=id=>document.getElementById(id), panels=['start','quiz','result','boss','win'];
@@ -224,6 +224,19 @@ window.addEventListener('keydown',e=>{
 const ringBeam=group(0,1.1,0);
 for(let i=0;i<7;i++)shape('torus',palette[i%5],[0,0,0],[.43,.43,.33],ringBeam);
 ringBeam.visible=false;
+function celebrate({hop,sway,turn}){
+ let x=0, rise=0, roll=0, stretch=0;
+ switch(enemy.motion){
+   case 'float': rise=1.65*hop; stretch=.18*hop; roll=.3*sway; break;
+   case 'glide': x=1.65*sway; rise=.85*hop; roll=-.58*sway; break;
+   case 'soar': x=.85*sway; rise=1.8*hop; roll=.55*sway; break;
+   case 'bounce': rise=1.2*hop; stretch=-.23*hop; roll=.23*sway; break;
+ }
+ cloud.position.x=x;
+ cloud.position.y+=rise;
+ cloud.rotation.z=roll+turn;
+ cloud.scale.set(1-stretch*.6,1+stretch,1);
+}
 function frame(dt){
  timer+=dt;
  if(!$('result').hidden && timer>=resultUntil)$('result').hidden=true;
@@ -287,14 +300,21 @@ function frame(dt){
     const t=Math.max(0,Math.min(1,n*1.5-i*.06));m.position.set(hero.position.x*(1-t),1.2+t*1.95+Math.sin(t*Math.PI)*1.6,-distance-(end+5-distance)*t);
     m.rotation.y=t*2.2+i*.4;
    });
-   if(n===1&&state.rings>0){state.rings=0;counter();burst(0,3,-end-5,2.4);}
    if(n===1){
-      cloud.rotation.z=reduced?0:Math.sin(bossTime*7)*.1;
-      cloud.scale.setScalar(1+.14*Math.sin(Math.min(1,(bossTime-(reduced?.55:1.25))*2.25)*Math.PI));
-      $('bossText').textContent='おうさまに かった！';
-   }
-   if(bossTime>(reduced?.95:1.9)){
+     const pose=reaction(captured,bossTime-(reduced?.55:1.25),reduced);
+     if(state.rings>0){
+       state.rings=0;
+       counter();
+       burst(0,3,-end-5,1+.45*pose.beats);
+       $('bossText').textContent=captured+'こ とどいた！ '+['','にっこり！','おおよろこび！','だいかんげき！'][pose.beats];
+     }
+     celebrate(pose);
+     if(pose.done){
+       cloud.position.x=0;
+       cloud.rotation.z=0;
+       cloud.scale.setScalar(1);
       ringBeam.visible=false;$('winText').textContent='とどけた わっか '+captured+'こ！\nたしざん '+state.score+'もん せいかい！';show('win');counter();
+     }
    }
  }
  const isQuiz=mode==='quiz'||mode==='cross';
