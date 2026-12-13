@@ -1,10 +1,11 @@
-import {runners,bosses,reaction} from './cast.mjs?v=4b8ebdc763';
+import {runners,bosses,reaction} from './cast.mjs?v=eb6abd611d';
 import * as T from './vendor/three.module.min.js';
-import {clean,problem,grade,runnerScale} from './engine.mjs?v=4b8ebdc763';
+import {course,clean,problem,grade,runnerScale} from './engine.mjs?v=eb6abd611d';
 const $=id=>document.getElementById(id), panels=['start','quiz','result','boss','win'];
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const laneX=[-2.38,0,2.38], gateColors=[0xf9b1ca,0xffde87,0xa9ead5], gateCSS=['#f9bbd2','#ffe6a0','#bcefe0'];
-const positions=[39,85,131], end=169;
+const longest=course(20);
+let {positions,end}=course(5);
 let state=clean(), mode='start', lane=1, distance=0, p=null, last='', rings=[], gates=[], timer=0, fx=0, captured=0,bossTime=0,popUntil=0;
 let renderer, gameOk=true;
 try{renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'low-power'});}
@@ -20,8 +21,8 @@ function group(x,y,z,parent=scene){const g=new T.Group();g.position.set(x,y,z);p
 scene.add(new T.HemisphereLight(0xf6fcff,0x7bb6c0,2.5));
 const light=new T.DirectionalLight(0xfff2d1,2.25);light.position.set(-4,9,5);scene.add(light);
 const world=group(0,0,0);
-for(let n=0;n<18;n++){
-  const z=5-n*12, section=Math.floor(n/4);
+for(let n=0;n<Math.ceil((longest.end+45)/12);n++){
+  const z=5-n*12, section=Math.floor(n/4)%5;
   shape('box',[0xf6af87,0xb59bea,0x75cfb2,0xeb9bb8,0xf9bf77][section], [0,-.60,z],[8.25,1,12],world);
   shape('box',n%2?0xffedc4:0xfff2d1,[0,-.085,z],[7.88,.19,12.01],world);
   for(const x of [-4,4])shape('box',[0xf68a9f,0x9f8bdb,0x65c4af][n%3],[x,.09,z],[.25,.25,12],world);
@@ -81,7 +82,7 @@ for(let n=0;n<24;n++){const m=shape(n%3===0?'torus':'ico',[0xffcb45,0xff83aa,0x5
 particles.visible=false;
 const archHeight=4.1, postX=1.12, postWidth=.16;
 function buildGate(i){
- const g=group(0,0,-positions[i]);
+ const g=group(0,0,-longest.positions[i]);
  for(let j=0;j<3;j++){
    const arch=group(laneX[j],0,0,g);
    for(const s of [-1,1])shape('box',gateColors[j],[s*postX,archHeight/2,0],[postWidth,archHeight,.39],arch);
@@ -90,13 +91,29 @@ function buildGate(i){
  }
  gates.push(g);
 }
-positions.forEach((_,i)=>buildGate(i));
+longest.positions.forEach((_,i)=>buildGate(i));
+function selectCourse(limit){
+ ({positions,end}=course(limit));
+ cloudBoss.position.z=-end-5;
+ gates.forEach((g,i)=>g.visible=i<positions.length);
+ const trail=$('trail');
+ trail.replaceChildren(...positions.map(()=>document.createElement('i')));
+ const goal=document.createElement('i');
+ goal.className='goal';
+ trail.append(goal);
+}
+for(const option of document.querySelectorAll('input[name=level]')){
+ const limit=Number(option.value);
+ option.nextElementSibling.querySelector('b').append('・'+course(limit).positions.length+'もん');
+ option.onchange=()=>{selectCourse(limit);counter()};
+}
+selectCourse(5);
 const palette=[0xffb938,0xff70ad,0x64dcdb,0xc592f3,0xff8d5e];
 function populate(){
   rings.forEach(o=>scene.remove(o.m));rings=[];
   let prev=1;
-  const ends=[34,80,126,164], starts=[6,42,88,134];
-  for(let i=0;i<4;i++){
+  const ends=[...positions,end].map(z=>z-5), starts=[6,...positions.map(z=>z+3)];
+  for(let i=0;i<ends.length;i++){
     for(let z=starts[i];z<=ends[i];z+=3.4){
       if(Math.random()<.38)prev=Math.min(2,Math.max(0,prev+(Math.random()<.5?1:-1)));
       addRing(z,prev);
@@ -120,7 +137,7 @@ function counter(){
    count.animate([{transform:'scale(1)'},{transform:'scale(1.18)'},{transform:'scale(1)'}],260);
  }
  count.textContent=state.rings;
- [...$('trail').children].forEach((el,i)=>el.classList.toggle('done',i<state.question||i===3&&mode==='win'))}
+ [...$('trail').children].forEach((el,i)=>el.classList.toggle('done',i<state.question||i===positions.length&&mode==='win'))}
 function flash(str){$('pop').textContent=str;popUntil=timer+.85}
 function begin(){
  if(!gameOk)return;
@@ -130,7 +147,7 @@ function begin(){
  state=clean(Number(document.querySelector('input[name=level]:checked').value));
  distance=0;runSpeed=0;lane=1;hero.position.x=0;hero.scale.setScalar(runnerScale(0));captured=0;bossTime=0;
  cloud.position.set(0,3,0);cloud.rotation.set(0,0,0);cloud.scale.setScalar(1);particles.visible=false;fx=0;
- gates.forEach(g=>g.visible=true);
+ selectCourse(state.limit);
  populate();show('run');counter();$('pop').textContent='';
 }
 function chooseLane(n){
@@ -140,7 +157,7 @@ function chooseLane(n){
 function quiz(){
  p=problem(state.limit,Math.random,last);last=p.key;
  $('question').textContent=p.a+' ＋ '+p.b+' ＝ ？';
- $('quizBadge').textContent='たしざんゲート '+(state.question+1)+' / 3';
+ $('quizBadge').textContent='たしざんゲート '+(state.question+1)+' / '+positions.length;
  $('dots').replaceChildren();
  [p.a,p.b].forEach((n,i)=>{
    if(i)$('dots').append(document.createTextNode('＋'));
@@ -353,7 +370,7 @@ function frame(dt){
        if(!reduced)burst(.65,1,-end-5,1.5);
      }
      if(pose.done){
-      ringBeam.visible=false;$('winText').textContent='とどけた わっか '+captured+'こ！\nたしざん '+state.score+'もん せいかい！';show('win');counter();
+      ringBeam.visible=false;$('winText').textContent='とどけた わっか '+captured+'こ！\n'+positions.length+'もん ちゅう '+state.score+'もん せいかい！';show('win');counter();
      }
    }
  }

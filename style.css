@@ -105,3 +105,5 @@ main:has(#result:not([hidden])) :is(.logo,#trail,#pop){visibility:hidden}
  #sign{left:calc(50% - 53px)}
 }
 #refresh,#updateReady{background:transparent;color:#245b77;text-decoration:underline;font-size:14px;min-height:36px;margin-top:4px}
+#levels b{font-size:clamp(11px,3.2vw,13px);letter-spacing:-.04em}
+@media(max-width:420px){#trail{gap:6px}}
