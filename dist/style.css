@@ -104,3 +104,4 @@ main:has(#result:not([hidden])) :is(.logo,#trail,#pop){visibility:hidden}
  #result{width:calc(92vw - 111px)}
  #sign{left:calc(50% - 53px)}
 }
+#refresh,#updateReady{background:transparent;color:#245b77;text-decoration:underline;font-size:14px;min-height:36px;margin-top:4px}
