@@ -42,7 +42,7 @@ export const bosses=[
 ];
 for(const b of bosses)b.blocks.push(...mirror([[ink,.51,.37,1,.63,.65,.18],[cream,.51,.4,1.11,.29,.33,.09]]));
 
-// One, two or three beats. End each celebration in the resting pose.
+// One, two or three beats. Tip over after the last beat, then hold the landing.
 export function reaction(rings, elapsed, reduced=false){
  const beats=rings>=30?3:rings>=15?2:1;
  const duration=reduced?.65:.65+.45*beats;
@@ -53,5 +53,7 @@ export function reaction(rings, elapsed, reduced=false){
  const hop=power*pulse;
  const sway=power*Math.sin(phase*2)*Math.sin(Math.PI*progress);
  const turn=beats===3?2*Math.PI*progress*progress*(3-2*progress):0;
- return {beats,done:progress===1,hop:reduced?0:hop,sway:reduced?0:sway,turn:reduced?0:turn};
+ const fallTime=reduced?0:.56;
+ const fall=reduced?Number(elapsed>=duration):Math.min(1,Math.max(0,(elapsed-duration)/fallTime));
+ return {beats,fall,done:elapsed>=duration+fallTime+1.15,hop:reduced?0:hop,sway:reduced?0:sway,turn:reduced?0:turn};
 }
