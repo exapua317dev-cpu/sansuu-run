@@ -93,11 +93,11 @@ function populate(){
   function addRing(z,l){const m=shape('torus',palette[rings.length%5],[laneX[l],.8,-z],[.48,.48,.43]);rings.push({m,z,l,taken:false})}
 }
 const approach=14, stopAt=4.4, cruiseSpeed=2.3;
+let resultUntil=0, runSpeed=0, cameraBlend=0;
 const pointOnGate=new T.Vector3();
 function show(m){
  mode=m;document.body.dataset.mode=m;
  panels.forEach(id=>$(id).hidden=id!==m && !(id==='quiz'&&m==='cross'));
- resize();
  $('control').hidden=m!=='run';
 }
 function counter(){ $('count').textContent=state.rings;[...$('trail').children].forEach((el,i)=>el.classList.toggle('done',i<state.question||i===3&&mode==='win'))}
@@ -105,7 +105,7 @@ function flash(str){$('pop').textContent=str;popUntil=timer+.85}
 function begin(){
  if(!gameOk)return;
  const {limit,streak}=state;
- state={...clean(),limit,streak};distance=0;lane=1;hero.position.x=0;hero.scale.setScalar(runnerScale(0));captured=0;bossTime=0;
+ state={...clean(),limit,streak};distance=0;runSpeed=0;lane=1;hero.position.x=0;hero.scale.setScalar(runnerScale(0));captured=0;bossTime=0;
  cloud.rotation.set(0,0,0);cloud.scale.setScalar(1);particles.visible=false;fx=0;
  gates.forEach(g=>g.visible=true);
  populate();show('run');counter();$('pop').textContent='';
@@ -142,13 +142,18 @@ function moveForward(){
 function finishGate(passedLane){
  gates[state.question].visible=false;
  const {correct,state:next}=grade(state,p,p.numbers[passedLane]);
+ const change=next.rings-state.rings;
  state=next;
  if(correct){captured=Math.max(captured,state.rings);burst(laneX[lane],1,-distance,1)}
- $('resultBadge').textContent=correct?'せいかい！':'つぎも だいじょうぶ';
+ show('run');
+ counter();
+ runSpeed=6.8;
+ resultUntil=timer+2.8;
+ $('result').hidden=false;
+ $('result').dataset.correct=String(correct);
+ $('resultBadge').textContent=correct?'せいかい！':'こたえは';
  $('equation').textContent=p.a+' ＋ '+p.b+' ＝ '+p.c;
- $('resultText').textContent=correct?'わっかが '+p.c+'こ ふえたよ！':'こたえは '+p.c+'。わっかは また ひろえるよ。';
- show('result');counter();
- $('next').onclick=()=>show('run');
+ $('resultText').textContent=change===0?'わっか 0こ':'わっか '+(correct?'＋':'−')+Math.abs(change)+'こ';
 }
 function burst(x,y,z,scale){particles.position.set(x,y,z);particles.visible=true;fx=1;particles.scale.setScalar(scale);}
 $('play').onclick=begin;$('replay').onclick=begin;
@@ -191,11 +196,16 @@ for(let i=0;i<7;i++)shape('torus',palette[i%5],[0,0,0],[.43,.43,.33],ringBeam);
 ringBeam.visible=false;
 function frame(dt){
  timer+=dt;
+ if(!$('result').hidden && timer>=resultUntil)$('result').hidden=true;
  if(popUntil<timer&&$('pop').textContent)$('pop').textContent='';
  const gate=positions[state.question];
  const old=distance;
  if(mode==='run'){
-   distance+=dt*(reduced?6.4:9.1);
+   const topSpeed=reduced?6.4:9.1;
+   const approachSpeed=$('waitGate').checked?5:cruiseSpeed;
+   const blend=gate===undefined?1:T.MathUtils.smoothstep(gate-distance-approach,0,9);
+   runSpeed=T.MathUtils.damp(runSpeed,T.MathUtils.lerp(approachSpeed,topSpeed,blend),9,dt);
+   distance+=dt*runSpeed;
    if(gate!==undefined && distance>=gate-approach)quiz();
  }else if(mode==='quiz'){
    if($('waitGate').checked){
@@ -214,7 +224,7 @@ function frame(dt){
    }
    if(distance>=gate+1.6)finishGate(passedLane);
  }
- if(distance>old && mode!=='result'){
+ if(distance>old){
    for(const o of rings){
       if(!o.taken&&o.l===lane&&Math.abs(o.z-distance)<1&&o.z>old-1&&Math.abs(hero.position.x-laneX[o.l])<.95){
         o.taken=true;o.m.visible=false;state.rings++;captured=Math.max(captured,state.rings);
@@ -258,9 +268,13 @@ function frame(dt){
    }
  }
  const isQuiz=mode==='quiz'||mode==='cross';
- const portrait=isQuiz||camera.aspect<1;
- camera.position.set(hero.position.x*.15,portrait?7.7:6.8,-distance+(portrait?9.8:9));
- const lookAhead=isQuiz?7:mode==='boss'||mode==='win'?12:9;
+ cameraBlend=T.MathUtils.damp(cameraBlend,Number(isQuiz),9,dt);
+ const gateFov=2*Math.atan(Math.max(.52,.30/camera.aspect))*180/Math.PI;
+ camera.fov=T.MathUtils.lerp(54,gateFov,cameraBlend);
+ camera.updateProjectionMatrix();
+ const portrait=camera.aspect<1?1:cameraBlend;
+ camera.position.set(hero.position.x*.15,6.8+.9*portrait,-distance+(9+.8*portrait));
+ const lookAhead=mode==='boss'||mode==='win'?12:9-2*cameraBlend;
  camera.lookAt(hero.position.x*.07,1.1,-distance-lookAhead);
  if(isQuiz){
    camera.updateMatrixWorld();
@@ -345,12 +359,9 @@ function fallbackRenderer(){
 }
 
 function resize(){
- const quiz=mode==='quiz'||mode==='cross';
  const {clientWidth:w,clientHeight:h}=$('view');if(!w||!h)return;
  renderer.setPixelRatio(Math.min(devicePixelRatio,1.55));renderer.setSize(w,h,false);camera.aspect=w/h;
- // Keep all three arches in frame on tall screens and leave room below the runner.
- camera.fov=quiz?2*Math.atan(Math.max(.52,.30/camera.aspect))*180/Math.PI:54;
- camera.updateProjectionMatrix();
+
 }
 if(gameOk){
  renderer.outputColorSpace=T.SRGBColorSpace;
