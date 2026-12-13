@@ -111,7 +111,7 @@ function begin(){
 }
 function chooseLane(n){
  lane=Math.min(2,Math.max(0,n));
- if(mode==='quiz')[...$('answers').children].forEach((b,i)=>b.setAttribute('aria-pressed',String(lane===i)));
+ if(mode==='quiz')[...$('answers').children].forEach((b,i)=>b.setAttribute('aria-current',String(lane===i)));
 }
 function quiz(){
  p=problem(state.limit,Math.random,last);last=p.key;
@@ -126,22 +126,20 @@ function quiz(){
  });
  $('answers').replaceChildren();
  p.numbers.forEach((v,j)=>{
-   const b=document.createElement('button');b.textContent=v;b.style.setProperty('--gate',gateCSS[j]);
-   b.onclick=()=>{chooseLane(j);answer()};$('answers').append(b);
-
+   const b=document.createElement('span');b.textContent=v;b.style.setProperty('--gate',gateCSS[j]);
+   $('answers').append(b);
  });
- $('quiz').inert=false;
  show('quiz');chooseLane(lane);$('pop').textContent='';
 }
-function answer(){
+function moveForward(){
  if(mode!=='quiz')return;
  gesture=null;
- $('quiz').inert=true;
+ passedLane=null;
  show('cross');
 }
-function finishGate(){
+function finishGate(passedLane){
  gates[state.question].visible=false;
- const {correct,state:next}=grade(state,p,p.numbers[lane]);
+ const {correct,state:next}=grade(state,p,p.numbers[passedLane]);
  state=next;
  if(correct){captured=Math.max(captured,state.rings);burst(laneX[lane],1,-distance,1)}
  $('resultBadge').textContent=correct?'せいかい！':'つぎも だいじょうぶ';
@@ -151,7 +149,7 @@ function finishGate(){
  $('next').onclick=()=>show('run');
 }
 function burst(x,y,z,scale){particles.position.set(x,y,z);particles.visible=true;fx=1;particles.scale.setScalar(scale);}
-$('play').onclick=begin;$('replay').onclick=begin;$('choose').onclick=answer;
+$('play').onclick=begin;$('replay').onclick=begin;
 $('left').onclick=()=>chooseLane(lane-1);$('right').onclick=()=>chooseLane(lane+1);
 $('power').onclick=()=>{
  if(mode!=='boss')return;bossTime=.001;$('power').disabled=true;
@@ -159,16 +157,23 @@ $('power').onclick=()=>{
  if(state.rings===0)state.rings=1;
  captured=state.rings;counter();
 };
-let gesture=null;
+let gesture=null, passedLane=null;
 const field=document.querySelector('main');
+// Keep quiz swipes from synthesizing clicks on the following screen.
+$('quiz').addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
 field.addEventListener('pointerdown',e=>{
- if(!['run','quiz'].includes(mode)||e.target.closest('button'))return;
+ if(!e.isPrimary||!['run','quiz'].includes(mode)||e.target.closest('button'))return;
  gesture={id:e.pointerId,x:e.clientX,y:e.clientY};
  field.setPointerCapture?.(e.pointerId);
 });
 field.addEventListener('pointermove',e=>{
  if(gesture?.id!==e.pointerId)return;
  const dx=e.clientX-gesture.x;
+ const up=gesture.y-e.clientY;
+ if(mode==='quiz' && up>=40 && up>Math.abs(dx)){
+   moveForward();
+   return;
+ }
  if(Math.abs(dx)>=36&&Math.abs(dx)>Math.abs(e.clientY-gesture.y)*.9){
    chooseLane(lane+Math.sign(dx)); gesture.x=e.clientX;gesture.y=e.clientY;
  }
@@ -177,7 +182,7 @@ for(const event of ['pointerup','pointercancel','lostpointercapture'])field.addE
 window.addEventListener('keydown',e=>{
  if(!['run','quiz'].includes(mode))return;
  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();chooseLane(lane+(e.key==='ArrowLeft'?-1:1))}
- if(e.key==='Enter'&&mode==='quiz'&&!(e.target instanceof HTMLButtonElement)){e.preventDefault();answer()}
+ if(e.key==='ArrowUp'&&mode==='quiz'&&!(e.target instanceof HTMLButtonElement)){e.preventDefault();moveForward()}
 });
 const ringBeam=group(0,1.1,0);
 for(let i=0;i<7;i++)shape('torus',palette[i%5],[0,0,0],[.43,.43,.33],ringBeam);
@@ -195,7 +200,11 @@ function frame(dt){
  }else if(mode==='cross'){
    // Finish changing lanes before entering the arch.
    if(Math.abs(hero.position.x-laneX[lane])<.12)distance+=dt*6.8;
-   if(distance>=gate+1.6)finishGate();
+   // Record the arch at the instant the runner crosses its plane.
+   if(old<gate && distance>=gate){
+     passedLane=laneX.findIndex(x=>Math.abs(hero.position.x-x)<.83);
+   }
+   if(distance>=gate+1.6)finishGate(passedLane);
  }
  if(distance>old && mode!=='result'){
    for(const o of rings){
@@ -249,10 +258,10 @@ function frame(dt){
    $('sign').style.transform='translate(-50%, '+(reduced?0:12*progress)+'%) scale('+(reduced?1:.65+.35*progress)+')';
    for(let i=0;i<3;i++){
      const pos=pointOnGate.set(laneX[i],2.65,-gate).project(camera);
-     const button=$('answers').children[i];
-     button.style.left=(1+pos.x)*50+'%';
-     button.style.top=(1-pos.y)*50+'%';
-     button.style.width=(44+progress*16)+'px';
+     const label=$('answers').children[i];
+     label.style.left=(1+pos.x)*50+'%';
+     label.style.top=(1-pos.y)*50+'%';
+     label.style.width=(44+progress*16)+'px';
    }
  }
  renderer.render(scene,camera);
