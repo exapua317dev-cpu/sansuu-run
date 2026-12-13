@@ -148,3 +148,6 @@ h1 span{color:#ad4716}
 #hpTrack,#health,#control button{border:3px solid #282433}
 #hpBar{background-image:repeating-linear-gradient(90deg,transparent 0 18px,#41183255 18px 20px)}
 @media(max-height:600px){#start,#sign{padding-top:14px}}
+.meter .ring{border:2px solid #076688;border-radius:0;transform:rotate(45deg) scale(.8);background:conic-gradient(#06dafa 25%,#0083be 0 50%,#02b6d6 0 75%,#beffff 0);box-shadow:none}
+#warning{position:absolute;z-index:6;transform:translate(-50%,-100%);background:#a42020;color:white;border:2px solid #fff4bc;padding:3px 6px;font-size:16px;font-weight:900;white-space:nowrap;pointer-events:none}
+#start .badge{display:inline-block;color:#94261c;background:#ffe298;font-size:13px}

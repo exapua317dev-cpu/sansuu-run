@@ -1,6 +1,6 @@
-import {runners,bosses,reaction} from './cast.mjs?v=d2aa947181';
+import {runners,bosses,reaction} from './cast.mjs?v=8c6cf6912e';
 import * as T from './vendor/three.module.min.js';
-import {bossTarget,remainingHp,ringVolley,course,clean,problem,grade,runnerScale} from './engine.mjs?v=d2aa947181';
+import {bossTarget,remainingHp,ringVolley,course,clean,problem,grade,runnerScale} from './engine.mjs?v=8c6cf6912e';
 const $=id=>document.getElementById(id), panels=['start','quiz','result','boss','win'];
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const laneX=[-2.38,0,2.38], gateColors=[0xf9b1ca,0xffde87,0xa9ead5], gateCSS=['#f9bbd2','#ffe6a0','#bcefe0'];
@@ -12,7 +12,7 @@ try{renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'lo
 catch{renderer=fallbackRenderer();}
 const scene=new T.Scene();scene.background=new T.Color('#64b6fa');scene.fog=new T.FogExp2(0xc0f0fc,0.016);
 const camera=new T.PerspectiveCamera(54,1,.18,125);
-const mats=new Map(), geos={box:new T.BoxGeometry(1,1,1),sphere:new T.SphereGeometry(1,16,12),torus:new T.TorusGeometry(0.76,.23,9,21),cone:new T.ConeGeometry(.6,1,5),cyl:new T.CylinderGeometry(1,1,1,18),ico:new T.IcosahedronGeometry(1,0)};
+const mats=new Map(), geos={box:new T.BoxGeometry(1,1,1),sphere:new T.SphereGeometry(1,16,12),gem:new T.OctahedronGeometry(1),cone:new T.ConeGeometry(.6,1,5),cyl:new T.CylinderGeometry(1,1,1,18),ico:new T.IcosahedronGeometry(1,0)};
 function shape(type,color,xyz,scale,group=scene){
   if(!mats.has(color))mats.set(color,new T.MeshStandardMaterial({color, roughness:.67}));
   const obj=new T.Mesh(geos[type],mats.get(color));obj.position.set(...xyz);obj.scale.set(...scale);group.add(obj);return obj;
@@ -102,7 +102,7 @@ function pickCast(){
 }
 const particles=group(0,0,0);
 const spark=[];
-for(let n=0;n<24;n++){const m=shape(n%3===0?'torus':'box',[0xffcb45,0xff83aa,0x55d5be,0xf9f0ab,0x9b83f8][n%5],[0,0,0],[.16,.16,.16],particles);spark.push(m)}
+for(let n=0;n<24;n++){const m=shape(n%3===0?'gem':'box',[0xffcb45,0xff83aa,0x55d5be,0xf9f0ab,0x9b83f8][n%5],[0,0,0],[.16,.16,.16],particles);spark.push(m)}
 particles.visible=false;
 const archHeight=4.1, postX=1.12, postWidth=.16;
 function buildGate(i){
@@ -132,19 +132,37 @@ for(const option of document.querySelectorAll('input[name=level]')){
  option.onchange=()=>{selectCourse(limit);counter()};
 }
 selectCourse(5);
-const palette=[0xffb938,0xff70ad,0x64dcdb,0xc592f3,0xff8d5e];
+const gemColor=0x00dafa;
+const traps=[];
+let resetUntil=0;
+function addTrap(z,l){
+  const m=group(laneX[l],0,-z);
+  shape('box',0xe62620,[0,.76,0],[1.45,1.52,1.45],m);
+  shape('box',0x832221,[0,1.54,0],[1.52,.15,1.52],m);
+  shape('box',0xffdb41,[0,.78,0],[1.52,.47,1.52],m);
+  traps.push({m,z,l,taken:false});
+}
 function populate(){
+  traps.forEach(o=>scene.remove(o.m));traps.length=0;
+  resetUntil=0;
   rings.forEach(o=>scene.remove(o.m));rings=[];
   let prev=1;
   const ends=[...positions,end].map(z=>z-5), starts=[6,...positions.map(z=>z+3)];
   for(let i=0;i<ends.length;i++){
     for(let z=starts[i];z<=ends[i];z+=3.4){
       if(Math.random()<.38)prev=Math.min(2,Math.max(0,prev+(Math.random()<.5?1:-1)));
+      // Keep the diamond route clear and leave two safe lanes.
+      if(i<positions.length && i%2===0 && Math.abs(z-starts[i]-(i?17:10.2))<.01){
+        const hazard=prev===1?(Math.random()<.5?0:2):1;
+        addTrap(z,hazard);
+        addRing(z,prev);
+        continue;
+      }
       addRing(z,prev);
       if(Math.random()<.24 && prev!==1)addRing(z,1);
     }
   }
-  function addRing(z,l){const m=shape('torus',palette[rings.length%5],[laneX[l],.8,-z],[.48,.48,.43]);rings.push({m,z,l,taken:false})}
+  function addRing(z,l){const m=shape('gem',gemColor,[laneX[l],.8,-z],[.48,.58,.43]);rings.push({m,z,l,taken:false})}
 }
 const approach=20, stopAt=4.4, cruiseSpeed=6;
 let resultUntil=0, runSpeed=0, cameraBlend=0;
@@ -236,7 +254,7 @@ function finishGate(passedLane){
    $('mistakes').append(row);
    $('review').hidden=false;
  }
- $('resultText').textContent=change===0?'わっか 0こ':'わっか '+(correct?'＋':'−')+Math.abs(change)+'こ';
+ $('resultText').textContent=change===0?'ダイヤ 0こ':'ダイヤ '+(correct?'＋':'−')+Math.abs(change)+'こ';
  $('result').hidden=false;
 }
 function burst(x,y,z,scale){particles.position.set(x,y,z);particles.visible=true;fx=1;particles.scale.setScalar(scale);}
@@ -312,7 +330,7 @@ function flyRings(){
    if(bossTime<shot.launch)break;
    launched++;
    if(bossTime>=shot.hit){hits++;continue}
-   const m=ringBeam.children[active]??shape('torus',palette[active%palette.length],[0,0,0],[.36,.36,.3],ringBeam);
+   const m=ringBeam.children[active]??shape('gem',gemColor,[0,0,0],[.36,.36,.3],ringBeam);
    active++;
    const t=(bossTime-shot.launch)/(shot.hit-shot.launch);
    const arc=Math.sin(Math.PI*t);
@@ -334,7 +352,7 @@ function flyRings(){
 function finishBattle(){
  ringBeam.visible=false;
  $('win').querySelector('h2').textContent=hp===0?'ボスを たおした！':'あと '+hp+'こ だったよ！';
- $('winText').textContent='わっか '+captured+'こ ／ もくひょう '+target+'こ\n'+positions.length+'もん ちゅう '+state.score+'もん せいかい！';
+ $('winText').textContent='ダイヤ '+captured+'こ ／ もくひょう '+target+'こ\n'+positions.length+'もん ちゅう '+state.score+'もん せいかい！';
  show('win');
  counter();
 }
@@ -385,11 +403,24 @@ function frame(dt){
    if(distance>=gate+1.6)finishGate(passedLane);
  }
  if(distance>old){
+   for(const trap of traps){
+     if(!trap.taken&&old<trap.z&&distance>=trap.z){
+       trap.taken=true;
+       trap.m.visible=false;
+       if(Math.abs(hero.position.x-laneX[trap.l])<1.1){
+         state.rings=0;
+         counter();
+         document.getElementById("pop").textContent='';
+         resetUntil=timer+1.25;
+         burst(laneX[trap.l],1,-distance,1);
+       }
+     }
+   }
    for(const o of rings){
       if(!o.taken&&o.l===lane&&Math.abs(o.z-distance)<1&&o.z>old-1&&Math.abs(hero.position.x-laneX[o.l])<.95){
         for(const other of rings)if(other.z===o.z){other.taken=true;other.m.visible=false}
         state.rings++;
-        counter();flash('わっか ＋1');burst(laneX[lane],.75,-distance,.72);
+        resetUntil=0;counter();flash('ダイヤ ＋1');burst(laneX[lane],.75,-distance,.72);
       }
    }
    if(distance>=end-2.9){
@@ -399,7 +430,7 @@ function frame(dt){
      captured=volley.total;
      showHealth(target);
      bossTime=0;
-     $('bossText').textContent=state.rings?volley.size+'こずつ とばすよ！':'おうえんの わっかが きたよ！';
+     $('bossText').textContent=state.rings?volley.size+'こずつ とばすよ！':'おうえんの ダイヤが きたよ！';
      state.rings=captured;
      counter();
    }
@@ -454,6 +485,16 @@ function frame(dt){
  camera.position.set(hero.position.x*.15,6.8+.9*portrait,-distance+(9+.8*portrait));
  const lookAhead=mode==='boss'||mode==='win'?12:9-2*cameraBlend;
  camera.lookAt(hero.position.x*.07,1.1,-distance-lookAhead);
+ const warning=$('warning');
+ const nearby=traps.find(t=>!t.taken&&t.z-distance<19&&t.z>=distance);
+ warning.hidden=mode!=='run'||(!nearby&&timer>=resetUntil);
+ if(!warning.hidden){
+   camera.updateMatrixWorld();
+   const pos=nearby&&pointOnGate.set(laneX[nearby.l],1.7,-nearby.z).project(camera);
+   warning.textContent=nearby?'⚠ TNT':'TNT！ ダイヤ 0こに！';
+   warning.style.left=pos?(1+pos.x)*50+'%':'50%';
+   warning.style.top=pos?(1-pos.y)*50+'%':'62%';
+ }
  if(isQuiz){
    camera.updateMatrixWorld();
    const progress=Math.min(1,(approach-gate+distance)/(approach-stopAt));
@@ -487,7 +528,14 @@ function fallbackRenderer(){
    function quad(x1,x2,n,f,col){poly([xy(x1,0,-f),xy(x2,0,-f),xy(x2,0,-n),xy(x1,0,-n)],col)}
    function oval(x,y,rx,ry,col){c.beginPath();c.fillStyle=col;c.ellipse(x,y,Math.max(.1,rx),Math.max(.1,ry),0,0,7);c.fill()}
    function disk(x,y,z,r,color){const q=xy(x,y,z),edge=xy(x+r,y,z);if(!q||!edge)return;const s=Math.abs(edge[0]-q[0]);oval(q[0],q[1],s,s,color)}
-   function discRing(x,y,z,r,color){const q=xy(x,y,z),edge=xy(x+r,y,z);if(!q||!edge)return;const s=Math.abs(edge[0]-q[0]);c.beginPath();c.strokeStyle=color;c.lineWidth=Math.max(2,s*.42);c.ellipse(q[0],q[1],s,s*1.03,0,0,7);c.stroke()}
+   function diamond(x,y,z,r){
+     const top=xy(x,y+r*1.2,z),bottom=xy(x,y-r*1.2,z);
+     const left=xy(x-r,y,z),right=xy(x+r,y,z),center=xy(x,y,z);
+     poly([left,top,center],'#a5ffff');
+     poly([right,top,center],'#14e3fa');
+     poly([left,bottom,center],'#00afda');
+     poly([right,bottom,center],'#0666b9');
+   }
    const nearest=distance-5, far=distance+97;
    for(let d=Math.ceil(far/3)*3;d>nearest;d-=3){
      const n=Math.max(nearest,d-3);
@@ -497,11 +545,12 @@ function fallbackRenderer(){
      for(const x of [-1.18,1.18])quad(x-.05,x+.05,n,n+Math.min(d-n,1.1),'#ab763f');
    }
    const queue=[];
+   for(const t of traps)if(!t.taken&&t.z<far)queue.push([t.z,()=>drawModel(t.m)]);
    for(const island of islands){
      const d=-island.position.z;
      if(d>nearest&&d<far)queue.push([d,()=>drawModel(island)]);
    }
-   for(const o of rings)if(!o.taken&&o.z>distance-3&&o.z<far)queue.push([o.z,()=>discRing(laneX[o.l],.78,-o.z,.38,'#'+o.m.material.color.getHexString())]);
+   for(const o of rings)if(!o.taken&&o.z>distance-3&&o.z<far)queue.push([o.z,()=>diamond(laneX[o.l],.8,-o.z,.48)]);
    gates.forEach((g,i)=>{ const z=-positions[i];if(g.visible&&positions[i]>distance-3&&positions[i]<far)
      queue.push([positions[i],()=>g.children.forEach((_,j)=>{
        const x=laneX[j],col=gateCSS[j];for(const t of [-postX,postX])poly([xy(x+t-postWidth/2,0,z),xy(x+t+postWidth/2,0,z),xy(x+t+postWidth/2,archHeight,z),xy(x+t-postWidth/2,archHeight,z)],col);
@@ -533,7 +582,7 @@ function fallbackRenderer(){
    queue.push([distance,()=>drawModel(runner)]);
    queue.sort((a,b)=>b[0]-a[0]).forEach(o=>o[1]());
    if(ringBeam.visible)ringBeam.children.forEach((m,i)=>{
-     if(m.visible)discRing(m.position.x,m.position.y,m.position.z,.32,'#'+palette[i%palette.length].toString(16));
+     if(m.visible)diamond(m.position.x,m.position.y,m.position.z,.36);
    });
    if(particles.visible)spark.forEach(m=>disk(particles.position.x+m.position.x,particles.position.y+m.position.y,particles.position.z+m.position.z,.12*fx,'#'+m.material.color.getHexString()));
  }};
