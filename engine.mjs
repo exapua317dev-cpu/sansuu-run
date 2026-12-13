@@ -15,9 +15,12 @@ export function problem(limit, random=Math.random, prev='') {
 }
 export function grade(state, p, answer){
   const correct=p.c===answer;
-  const rings=Math.max(0,state.rings+(correct?3:-1));
+  const rings=Math.max(0,state.rings+(correct?p.c:-1));
   let streak=correct?state.streak+1:0,limit=state.limit;
   if(!correct)limit=Math.max(5,limit-1);
   else if(streak>=3){limit=Math.min(10,limit+1);streak=0}
   return {correct,state:{...state,rings,streak,limit,question:state.question+1,score:state.score+Number(correct)}};
 }
+
+// Grow quickly at first, then taper off so the runner always fits the arch.
+export const runnerScale = rings => .8 + .6 * rings / (rings + 10);
