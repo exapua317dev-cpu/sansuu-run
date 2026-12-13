@@ -66,13 +66,6 @@ const particles=group(0,0,0);
 const spark=[];
 for(let n=0;n<24;n++){const m=shape(n%3===0?'torus':'ico',[0xffcb45,0xff83aa,0x55d5be,0xf9f0ab,0x9b83f8][n%5],[0,0,0],[.16,.16,.16],particles);spark.push(m)}
 particles.visible=false;
-function numberSprite(n){
-  const cv=document.createElement('canvas');cv.width=128;cv.height=128;const c=cv.getContext('2d');
-  c.fillStyle='#fff9ed'; c.beginPath();c.arc(64,64,57,0,Math.PI*2);c.fill();
-  c.fillStyle='#173f60';c.font='800 73px system-ui';c.textAlign='center';c.textBaseline='middle';c.fillText(n,64,67);
-  const map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;
-  const sprite=new T.Sprite(new T.SpriteMaterial({map,depthTest:false}));sprite.scale.set(1.02,1.02,1);sprite.position.set(0,2.97,0);return sprite;
-}
 function buildGate(i){
  const g=group(0,0,-positions[i]);
  for(let j=0;j<3;j++){
@@ -98,14 +91,11 @@ function populate(){
   }
   function addRing(z,l){const m=shape('torus',palette[rings.length%5],[laneX[l],.8,-z],[.48,.48,.43]);rings.push({m,z,l,taken:false})}
 }
-const marker=document.createElement('div');
-marker.id='laneMarker';
-marker.setAttribute('aria-hidden','true');
-$('view').append(marker);
+const approach=14, stopAt=4.4;
+const pointOnGate=new T.Vector3();
 function show(m){
  mode=m;document.body.dataset.mode=m;
- panels.forEach(id=>$(id).hidden=id!==m);
- marker.hidden=m!=='quiz';
+ panels.forEach(id=>$(id).hidden=id!==m && !(id==='quiz'&&m==='cross'));
  resize();
  $('control').hidden=m!=='run';
 }
@@ -116,8 +106,7 @@ function begin(){
  const {limit,streak}=state;
  state={...clean(),limit,streak};distance=0;lane=1;hero.position.x=0;captured=0;bossTime=0;
  cloud.rotation.set(0,0,0);cloud.scale.setScalar(1);particles.visible=false;fx=0;
- gates.forEach(g=>{g.visible=true;g.userData.numbers=null;g.children.forEach(a=>{const s=a.children.find(ch=>ch.isSprite);if(s){s.material.map.dispose();s.material.dispose();a.remove(s)}})});
- new ResizeObserver(()=>{if(mode==='quiz')resize()}).observe($('quiz'));
+ gates.forEach(g=>g.visible=true);
  populate();show('run');counter();$('pop').textContent='';
 }
 function chooseLane(n){
@@ -125,7 +114,7 @@ function chooseLane(n){
  if(mode==='quiz')[...$('answers').children].forEach((b,i)=>b.setAttribute('aria-pressed',String(lane===i)));
 }
 function quiz(){
- p=problem(state.limit,Math.random,last);last=p.key;gates[state.question].userData.numbers=p.numbers;
+ p=problem(state.limit,Math.random,last);last=p.key;
  $('question').textContent=p.a+' ＋ '+p.b+' ＝ ？';
  $('quizBadge').textContent='たしざんゲート '+(state.question+1)+' / 3';
  $('dots').replaceChildren();
@@ -139,12 +128,19 @@ function quiz(){
  p.numbers.forEach((v,j)=>{
    const b=document.createElement('button');b.textContent=v;b.style.setProperty('--gate',gateCSS[j]);
    b.onclick=()=>{chooseLane(j);answer()};$('answers').append(b);
-   gates[state.question].children[j].add(numberSprite(v));
+
  });
+ $('quiz').inert=false;
  show('quiz');chooseLane(lane);$('pop').textContent='';
 }
 function answer(){
  if(mode!=='quiz')return;
+ gesture=null;
+ $('quiz').inert=true;
+ show('cross');
+}
+function finishGate(){
+ gates[state.question].visible=false;
  const {correct,state:next}=grade(state,p,p.numbers[lane]);
  state=next;
  if(correct){captured=Math.max(captured,state.rings);burst(laneX[lane],1,-distance,1)}
@@ -189,25 +185,33 @@ ringBeam.visible=false;
 function frame(dt){
  timer+=dt;
  if(popUntil<timer&&$('pop').textContent)$('pop').textContent='';
+ const gate=positions[state.question];
+ const old=distance;
  if(mode==='run'){
-   const old=distance;distance+=dt*(reduced?6.4:9.1);
-   const gate=positions[state.question];
-   gates.forEach((g,i)=>{if(positions[i]+1<distance)g.visible=false});
+   distance+=dt*(reduced?6.4:9.1);
+   if(gate!==undefined && distance>=gate-approach)quiz();
+ }else if(mode==='quiz'){
+   distance=Math.min(gate-stopAt,distance+dt*5);
+ }else if(mode==='cross'){
+   // Finish changing lanes before entering the arch.
+   if(Math.abs(hero.position.x-laneX[lane])<.12)distance+=dt*6.8;
+   if(distance>=gate+1.6)finishGate();
+ }
+ if(distance>old && mode!=='result'){
    for(const o of rings){
       if(!o.taken&&o.l===lane&&Math.abs(o.z-distance)<1&&o.z>old-1&&Math.abs(hero.position.x-laneX[o.l])<.95){
         o.taken=true;o.m.visible=false;state.rings++;captured=Math.max(captured,state.rings);
         counter();flash('わっか ＋1');burst(laneX[lane],.75,-distance,.72);
       }
    }
-   if(gate!==undefined&&distance>=gate-4.4){distance=gate-4.4;quiz()}
-   else if(distance>=end-2.9){
+   if(distance>=end-2.9){
      distance=end-2.9;show('boss');$('power').disabled=false;
      $('bossText').textContent=state.rings?'わっかの ちからを とどけよう！':'おうえんの わっかで チャレンジ！';
    }
  }
  hero.position.x+=(laneX[lane]-hero.position.x)*Math.min(1,dt*14);
  hero.position.z=-distance;
- const run=mode==='run';
+ const run=distance>old;
  toy.position.y=run&&!reduced?Math.abs(Math.sin(timer*15))*.12:0;
  toy.rotation.z=run&&!reduced?(hero.position.x-laneX[lane])*.12:0;
  limbs.forEach((m,i)=>{m.position.z=run&&!reduced?Math.sin(timer*15+i*Math.PI)*.17:0});
@@ -234,16 +238,22 @@ function frame(dt){
       ringBeam.visible=false;$('winText').textContent='とどけた わっか '+captured+'こ！ たしざん '+state.score+'もん せいかい！';show('win');counter();
    }
  }
- const isQuiz=mode==='quiz';
+ const isQuiz=mode==='quiz'||mode==='cross';
  const portrait=isQuiz||camera.aspect<1;
  camera.position.set(hero.position.x*.15,portrait?7.7:6.8,-distance+(portrait?9.8:9));
- const lookAhead=isQuiz?3.5:mode==='boss'||mode==='win'?12:9;
+ const lookAhead=isQuiz?7:mode==='boss'||mode==='win'?12:9;
  camera.lookAt(hero.position.x*.07,1.1,-distance-lookAhead);
  if(isQuiz){
    camera.updateMatrixWorld();
-   const target=new T.Vector3(laneX[lane],3.85,-positions[state.question]).project(camera);
-   marker.style.left=(1+target.x)*50+'%';
-   marker.style.top=(1-target.y)*50+'%';
+   const progress=Math.min(1,(approach-gate+distance)/(approach-stopAt));
+   $('sign').style.transform='translate(-50%, '+(reduced?0:12*progress)+'%) scale('+(reduced?1:.65+.35*progress)+')';
+   for(let i=0;i<3;i++){
+     const pos=pointOnGate.set(laneX[i],2.65,-gate).project(camera);
+     const button=$('answers').children[i];
+     button.style.left=(1+pos.x)*50+'%';
+     button.style.top=(1-pos.y)*50+'%';
+     button.style.width=(44+progress*16)+'px';
+   }
  }
  renderer.render(scene,camera);
 }
@@ -290,7 +300,6 @@ function fallbackRenderer(){
      queue.push([positions[i],()=>g.children.forEach((_,j)=>{
        const x=laneX[j],col=gateCSS[j];for(const t of [-.95,.95])poly([xy(x+t-.12,0,z),xy(x+t+.12,0,z),xy(x+t+.12,2.6,z),xy(x+t-.12,2.6,z)],col);
        poly([xy(x-1.06,2.45,z),xy(x+1.06,2.45,z),xy(x+1.06,2.8,z),xy(x-1.06,2.8,z)],col);
-       if(g.userData.numbers){const q=xy(x,3.17,z),e=xy(x+.38,3.17,z);if(!q||!e)return;const s=Math.abs(q[0]-e[0]);oval(...q,s,s,'#fff8e4');c.textAlign='center';c.textBaseline='middle';c.font='bold '+Math.max(10,s*1.35)+'px system-ui';c.fillStyle='#173f60';c.fillText(g.userData.numbers[j],...q)}
      })]);
    });
    if(end-distance<far-nearest)queue.push([end+5,()=>{
@@ -315,20 +324,18 @@ function fallbackRenderer(){
 }
 
 function resize(){
- const view=$('view');
- const quiz=mode==='quiz';
- view.style.height=quiz?($('quiz').offsetTop-6)+'px':'';
+ const quiz=mode==='quiz'||mode==='cross';
  const {clientWidth:w,clientHeight:h}=$('view');if(!w||!h)return;
  renderer.setPixelRatio(Math.min(devicePixelRatio,1.55));renderer.setSize(w,h,false);camera.aspect=w/h;
  // Keep all three arches in frame on tall screens and leave room below the runner.
- camera.fov=quiz?2*Math.atan(Math.max(.34,.27/camera.aspect))*180/Math.PI:54;
+ camera.fov=quiz?2*Math.atan(Math.max(.52,.30/camera.aspect))*180/Math.PI:54;
  camera.updateProjectionMatrix();
 }
 if(gameOk){
  renderer.outputColorSpace=T.SRGBColorSpace;
  if(!renderer.domElement.dataset.renderer)renderer.domElement.dataset.renderer='three';
  $('view').append(renderer.domElement);resize();window.addEventListener('resize',resize);
- new ResizeObserver(()=>{if(mode==='quiz')resize()}).observe($('quiz'));
+
  populate();show('start');counter();
  let before=performance.now();renderer.setAnimationLoop(now=>{const dt=Math.min(.04,Math.max(0,(now-before)/1000));before=now;frame(dt)});
 }
