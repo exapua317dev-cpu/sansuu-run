@@ -91,7 +91,7 @@ function populate(){
   }
   function addRing(z,l){const m=shape('torus',palette[rings.length%5],[laneX[l],.8,-z],[.48,.48,.43]);rings.push({m,z,l,taken:false})}
 }
-const approach=14, stopAt=4.4;
+const approach=14, stopAt=4.4, cruiseSpeed=2.3;
 const pointOnGate=new T.Vector3();
 function show(m){
  mode=m;document.body.dataset.mode=m;
@@ -129,6 +129,7 @@ function quiz(){
    const b=document.createElement('span');b.textContent=v;b.style.setProperty('--gate',gateCSS[j]);
    $('answers').append(b);
  });
+ $('guide').textContent=$('waitGate').checked?'↔ よこに いどう　↑ まえに すすむ':'↔ よこに うごいて ゲートを えらぼう';
  show('quiz');chooseLane(lane);$('pop').textContent='';
 }
 function moveForward(){
@@ -170,7 +171,7 @@ field.addEventListener('pointermove',e=>{
  if(gesture?.id!==e.pointerId)return;
  const dx=e.clientX-gesture.x;
  const up=gesture.y-e.clientY;
- if(mode==='quiz' && up>=40 && up>Math.abs(dx)){
+ if(mode==='quiz' && $('waitGate').checked && up>=40 && up>Math.abs(dx)){
    moveForward();
    return;
  }
@@ -182,7 +183,7 @@ for(const event of ['pointerup','pointercancel','lostpointercapture'])field.addE
 window.addEventListener('keydown',e=>{
  if(!['run','quiz'].includes(mode))return;
  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();chooseLane(lane+(e.key==='ArrowLeft'?-1:1))}
- if(e.key==='ArrowUp'&&mode==='quiz'&&!(e.target instanceof HTMLButtonElement)){e.preventDefault();moveForward()}
+ if(e.key==='ArrowUp'&&$('waitGate').checked&&mode==='quiz'&&!(e.target instanceof HTMLButtonElement)){e.preventDefault();moveForward()}
 });
 const ringBeam=group(0,1.1,0);
 for(let i=0;i<7;i++)shape('torus',palette[i%5],[0,0,0],[.43,.43,.33],ringBeam);
@@ -196,10 +197,16 @@ function frame(dt){
    distance+=dt*(reduced?6.4:9.1);
    if(gate!==undefined && distance>=gate-approach)quiz();
  }else if(mode==='quiz'){
-   distance=Math.min(gate-stopAt,distance+dt*5);
+   if($('waitGate').checked){
+     distance=Math.min(gate-stopAt,distance+dt*5);
+   }else{
+     distance+=dt*cruiseSpeed;
+     // Allow the last lane change to settle while still moving.
+     if(distance>=gate-1)moveForward();
+   }
  }else if(mode==='cross'){
-   // Finish changing lanes before entering the arch.
-   if(Math.abs(hero.position.x-laneX[lane])<.12)distance+=dt*6.8;
+   const speed=$('waitGate').checked||distance>=gate?6.8:cruiseSpeed;
+   distance+=dt*speed;
    // Record the arch at the instant the runner crosses its plane.
    if(old<gate && distance>=gate){
      passedLane=laneX.findIndex(x=>Math.abs(hero.position.x-x)<.83);
