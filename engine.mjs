@@ -1,12 +1,13 @@
-export const clean = () => ({limit:5, streak:0, question:0, score:0, rings:0});
+export const clean = (limit=5) => ({limit, question:0, score:0, rings:0});
 export function problem(limit, random=Math.random, prev='') {
-  const top=Math.max(5,Math.min(10,limit));
-  let choices=[];
-  for(let a=1;a<top;a++)for(let b=1;b<=top-a;b++)if(a+'+'+b!==prev) choices.push([a,b]);
+  const top=Math.max(5,Math.min(20,limit));
+  const min=top===20?11:top===10?6:2;
+  const choices=[];
+  for(let a=1;a<top;a++)for(let b=1;b<=top-a;b++)if(a<=10 && b<=10 && a+b>=min && a+'+'+b!==prev) choices.push([a,b]);
   const [a,b]=choices[Math.floor(random()*choices.length)];
   const c=a+b, wrong=[];
   for(let k=0;k<2;k++){
-    const pool=[c-1,c+1,c-2,c+2].filter(n=>n>=1&&n<=top&& !wrong.includes(n));
+    const pool=[c-1,c+1,c-2,c+2].filter(n=>n>=(min===2?1:min)&&n<=top&& !wrong.includes(n));
     wrong.push(pool[Math.floor(random()*pool.length)]);
   }
   const numbers=[c,...wrong];
@@ -16,10 +17,7 @@ export function problem(limit, random=Math.random, prev='') {
 export function grade(state, p, answer){
   const correct=p.c===answer;
   const rings=Math.max(0,state.rings+(correct?p.c:-1));
-  let streak=correct?state.streak+1:0,limit=state.limit;
-  if(!correct)limit=Math.max(5,limit-1);
-  else if(streak>=3){limit=Math.min(10,limit+1);streak=0}
-  return {correct,state:{...state,rings,streak,limit,question:state.question+1,score:state.score+Number(correct)}};
+  return {correct,state:{...state,rings,question:state.question+1,score:state.score+Number(correct)}};
 }
 
 // Grow quickly at first, then taper off so the runner always fits the arch.

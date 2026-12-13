@@ -92,7 +92,7 @@ function populate(){
   }
   function addRing(z,l){const m=shape('torus',palette[rings.length%5],[laneX[l],.8,-z],[.48,.48,.43]);rings.push({m,z,l,taken:false})}
 }
-const approach=14, stopAt=4.4, cruiseSpeed=2.3;
+const approach=20, stopAt=4.4, cruiseSpeed=6;
 let resultUntil=0, runSpeed=0, cameraBlend=0;
 const pointOnGate=new T.Vector3();
 function show(m){
@@ -104,8 +104,8 @@ function counter(){ $('count').textContent=state.rings;[...$('trail').children].
 function flash(str){$('pop').textContent=str;popUntil=timer+.85}
 function begin(){
  if(!gameOk)return;
- const {limit,streak}=state;
- state={...clean(),limit,streak};distance=0;runSpeed=0;lane=1;hero.position.x=0;hero.scale.setScalar(runnerScale(0));captured=0;bossTime=0;
+ state=clean(Number(document.querySelector('input[name=level]:checked').value));
+ distance=0;runSpeed=0;lane=1;hero.position.x=0;hero.scale.setScalar(runnerScale(0));captured=0;bossTime=0;
  cloud.rotation.set(0,0,0);cloud.scale.setScalar(1);particles.visible=false;fx=0;
  gates.forEach(g=>g.visible=true);
  populate();show('run');counter();$('pop').textContent='';
@@ -156,6 +156,7 @@ function finishGate(passedLane){
  $('resultText').textContent=change===0?'わっか 0こ':'わっか '+(correct?'＋':'−')+Math.abs(change)+'こ';
 }
 function burst(x,y,z,scale){particles.position.set(x,y,z);particles.visible=true;fx=1;particles.scale.setScalar(scale);}
+$('settings').onclick=()=>{state=clean();show('start');counter()};
 $('play').onclick=begin;$('replay').onclick=begin;
 $('left').onclick=()=>chooseLane(lane-1);$('right').onclick=()=>chooseLane(lane+1);
 $('power').onclick=()=>{
@@ -213,7 +214,7 @@ function frame(dt){
    }else{
      distance+=dt*cruiseSpeed;
      // Allow the last lane change to settle while still moving.
-     if(distance>=gate-1)moveForward();
+     if(distance>=gate-1.6)moveForward();
    }
  }else if(mode==='cross'){
    const speed=$('waitGate').checked||distance>=gate?6.8:cruiseSpeed;
