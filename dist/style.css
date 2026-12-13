@@ -51,3 +51,12 @@ main:has(#result:not([hidden])) :is(.logo,#trail,#pop){visibility:hidden}
   7%,90%{opacity:1;transform:translateY(0)}
  }
 }
+#levels{border:0;margin:10px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+#levels legend{font-size:14px;margin:auto;padding-bottom:5px}
+#levels label{cursor:pointer;position:relative}
+#levels input{position:absolute;opacity:0}
+#levels span{display:block;border:2px solid #bedce6;border-radius:14px;background:#fff;font-size:clamp(13px,3.8vw,16px);padding:6px 0}
+#levels b{display:block;font-size:13px}
+#levels input:checked+span{background:#d8f4eb;color:#095449;border-color:#107e6e;box-shadow:0 2px #107e6e}
+#levels input:focus-visible+span{outline:3px solid #173d67}
+#settings{background:transparent;color:#145f59;margin-top:8px;min-height:44px;text-decoration:underline}
