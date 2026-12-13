@@ -1,11 +1,11 @@
-import {runners,bosses,reaction} from './cast.mjs?v=8c6cf6912e';
+import {runners,bosses,reaction} from './cast.mjs?v=d85dd3a291';
 import * as T from './vendor/three.module.min.js';
-import {bossTarget,remainingHp,ringVolley,course,clean,problem,grade,runnerScale} from './engine.mjs?v=8c6cf6912e';
+import {bossTarget,remainingHp,ringVolley,course,clean,problem,grade,runnerScale} from './engine.mjs?v=d85dd3a291';
 const $=id=>document.getElementById(id), panels=['start','quiz','result','boss','win'];
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const laneX=[-2.38,0,2.38], gateColors=[0xf9b1ca,0xffde87,0xa9ead5], gateCSS=['#f9bbd2','#ffe6a0','#bcefe0'];
 const longest=course(20);
-let {positions,end}=course(5);
+let {positions,end,runMultiplier}=course(5);
 let state=clean(), mode='start', lane=1, distance=0, p=null, last='', rings=[], gates=[], timer=0, fx=0, captured=0,bossTime=0,popUntil=0;
 let renderer, gameOk=true;
 try{renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'low-power'});}
@@ -117,7 +117,7 @@ function buildGate(i){
 }
 longest.positions.forEach((_,i)=>buildGate(i));
 function selectCourse(limit){
- ({positions,end}=course(limit));
+ ({positions,end,runMultiplier}=course(limit));
  cloudBoss.position.z=-end-5;
  gates.forEach((g,i)=>g.visible=i<positions.length);
  const trail=$('trail');
@@ -165,7 +165,7 @@ function populate(){
   function addRing(z,l){const m=shape('gem',gemColor,[laneX[l],.8,-z],[.48,.58,.43]);rings.push({m,z,l,taken:false})}
 }
 const approach=20, stopAt=4.4, cruiseSpeed=6;
-let resultUntil=0, runSpeed=0, cameraBlend=0;
+let stride=0,resultUntil=0, runSpeed=0, cameraBlend=0;
 const pointOnGate=new T.Vector3();
 function show(m){
  if(!['run','quiz','cross'].includes(m))gesture=null;
@@ -236,7 +236,7 @@ function finishGate(passedLane){
  if(correct){burst(laneX[lane],1,-distance,1)}
  show('run');
  counter();
- runSpeed=6.8;
+ runSpeed=6.8*runMultiplier;
  resultUntil=timer+2.8;
  const choice=p.numbers[passedLane];
  $('result').dataset.correct=String(correct);
@@ -340,8 +340,8 @@ function flyRings(){
  }
  for(let i=active;i<ringBeam.children.length;i++)ringBeam.children[i].visible=false;
  ringBeam.visible=active>0;
- if(state.rings!==captured-launched){
-   state.rings=captured-launched;
+ if(state.rings!==Math.max(0,captured-launched)){
+   state.rings=Math.max(0,captured-launched);
    counter();
  }
  if(hp!==remainingHp(target,hits)){
@@ -349,7 +349,30 @@ function flyRings(){
    $('bossText').textContent=hits+'こ ヒット！';
  }
 }
+function recordKey(){
+ return 'sansuu.score.v1.'+document.querySelector('input[name=level]:checked').value;
+}
+function readRecord(){
+ try{return JSON.parse(localStorage.getItem(recordKey()))||{best:0}}
+ catch{return {best:0}}
+}
+function showRecord(){
+ const {best,last}=readRecord();
+ $('record').textContent=last===undefined?'':'ベスト '+best+'点・前回 '+last+'点';
+}
+$('levels').addEventListener('change',showRecord);
+showRecord();
 function finishBattle(){
+ const points=100*state.score+captured;
+ const old=readRecord();
+ const best=Math.max(old.best,points);
+ let label=points>old.best?'新きろく！':'ベスト '+best+'点';
+ try{
+   localStorage.setItem(recordKey(),JSON.stringify({best,last:points}));
+   showRecord();
+ }catch{label='保存できません'}
+ $('points').textContent=points+'点　'+label;
+
  ringBeam.visible=false;
  $('win').querySelector('h2').textContent=hp===0?'ボスを たおした！':'あと '+hp+'こ だったよ！';
  $('winText').textContent='ダイヤ '+captured+'こ ／ もくひょう '+target+'こ\n'+positions.length+'もん ちゅう '+state.score+'もん せいかい！';
@@ -378,7 +401,8 @@ function frame(dt){
  const gate=positions[state.question];
  const old=distance;
  if(mode==='run'){
-   const topSpeed=reduced?6.4:9.1;
+   // Only accelerate between questions, keeping the same time to choose a gate.
+   const topSpeed=(reduced?6.4:9.1)*runMultiplier;
    const approachSpeed=$('waitGate').checked?5:cruiseSpeed;
    const blend=gate===undefined?1:T.MathUtils.smoothstep(gate-distance-approach,0,9);
    runSpeed=T.MathUtils.damp(runSpeed,T.MathUtils.lerp(approachSpeed,topSpeed,blend),9,dt);
@@ -426,8 +450,8 @@ function frame(dt){
    if(distance>=end-2.9){
      distance=end-2.9;
      show('boss');
-     volley=ringVolley(state.rings);
-     captured=volley.total;
+     captured=state.rings;
+     volley=ringVolley(captured,target);
      showHealth(target);
      bossTime=0;
      $('bossText').textContent=state.rings?volley.size+'こずつ とばすよ！':'おうえんの ダイヤが きたよ！';
@@ -442,9 +466,10 @@ function frame(dt){
  const targetScale=runnerScale(state.rings);
  hero.scale.setScalar(reduced?targetScale:T.MathUtils.damp(hero.scale.x,targetScale,12,dt));
  const run=distance>old;
- toy.position.y=run&&!reduced?Math.abs(Math.sin(timer*15))*.12:0;
+ if(run)stride+=dt*15*(mode==='run'?runMultiplier:1);
+ toy.position.y=run&&!reduced?Math.abs(Math.sin(stride))*.12:0;
  toy.rotation.z=run&&!reduced?(hero.position.x-laneX[lane])*.12:0;
- runner.children.slice(0,2).forEach((m,i)=>{m.position.z=run&&!reduced?Math.sin(timer*15+i*Math.PI)*.17:0});
+ runner.children.slice(0,2).forEach((m,i)=>{m.position.z=run&&!reduced?Math.sin(stride+i*Math.PI)*.17:0});
  for(const o of rings){o.m.rotation.y=reduced?.12:Math.sin(timer*2+o.z)*.38;o.m.visible=!o.taken&&Math.abs(distance-o.z)<68;}
  if(mode!=='win')cloud.position.y=3+(reduced?0:Math.sin(timer*2.2)*.18);
  if(fx>0){
@@ -464,7 +489,7 @@ function frame(dt){
      const pose=reaction(captured,bossTime-impact,reduced);
      if(previous<impact){
        burst(0,3,-end-5,1+.45*pose.beats);
-       $('bossText').textContent=captured+'こ ヒット！';
+       $('bossText').textContent=volley.total+'こ ヒット！';
      }
      reactToRings(pose);
      if(pose.fall===1&&$('bossText').textContent!=='たおした！'){
