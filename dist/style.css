@@ -40,16 +40,25 @@ main:has(#result:not([hidden])) :is(.logo,#trail,#pop){visibility:hidden}
  border:3px solid white;border-radius:20px;box-shadow:0 4px #154d8733;
  padding:7px;text-align:center;pointer-events:none;
 }
-#result h2{font-size:clamp(22px,6vw,28px);margin:4px 0;white-space:nowrap}
-#resultText{font-size:16px;color:#107566}
-#result[data-correct=false] :is(.badge,#resultText){color:#8c4d09}
-#result[data-correct=false] .badge{background:#ffedb9}
+#result{--tone:#087561;border-color:var(--tone);padding:0 0 6px;overflow:hidden}
+#result[data-correct=false]{--tone:#bb392d}
+#resultBadge{display:block;background:var(--tone);color:white;border-radius:0;font-size:clamp(18px,5vw,24px);padding:3px}
+#correction{color:#993225;font-size:15px;margin-top:4px}
+#result h2{font-size:clamp(19px,5.9vw,29px);margin:5px 0;white-space:nowrap}
+#equation strong,#review strong{display:inline-block;background:#087561;color:white;border-radius:10px;padding:3px 7px;font-size:1.28em}
+#resultText{font-size:15px;color:var(--tone)}
+#countAgain{display:flex;justify-content:center;align-items:center;gap:5px;margin:5px 0}
+#review{margin:9px auto;padding:7px;background:#e4f6ed;border-radius:15px;color:#105a51}
+#mistakes div{font-size:19px;margin-top:4px}
+#mistakes strong{font-size:20px}
 @media(prefers-reduced-motion:no-preference){
- #result{animation:feedback 2.8s ease-out both}
- @keyframes feedback{
-  0%,100%{opacity:0;transform:translateY(-8px)}
-  7%,90%{opacity:1;transform:translateY(0)}
- }
+ #result{animation:feedback .16s ease-out}
+ @keyframes feedback{from{opacity:0;transform:translateY(-8px)}}
+}
+@media(max-height:450px){
+ #countAgain{display:none}
+ #resultBadge,#result h2{font-size:16px}
+ #result h2,#correction{margin:0}
 }
 :is(#levels,#runners){border:0;margin:10px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
 :is(#levels,#runners) legend{font-size:14px;margin:auto;padding-bottom:5px}
@@ -70,3 +79,6 @@ main:has(#result:not([hidden])) :is(.logo,#trail,#pop){visibility:hidden}
  #levels,#runners{margin-top:5px}
  #start .main{margin-top:0}
 }
+#result[data-correct=true] #answerLabel{display:none}
+#answerLabel{color:#087561;font-size:15px}
+#winText{white-space:pre-line}

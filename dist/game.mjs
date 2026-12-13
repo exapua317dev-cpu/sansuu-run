@@ -118,6 +118,8 @@ function flash(str){$('pop').textContent=str;popUntil=timer+.85}
 function begin(){
  if(!gameOk)return;
  pickCast();
+ $('mistakes').replaceChildren();
+ $('review').hidden=true;
  state=clean(Number(document.querySelector('input[name=level]:checked').value));
  distance=0;runSpeed=0;lane=1;hero.position.x=0;hero.scale.setScalar(runnerScale(0));captured=0;bossTime=0;
  cloud.rotation.set(0,0,0);cloud.scale.setScalar(1);particles.visible=false;fx=0;
@@ -163,11 +165,24 @@ function finishGate(passedLane){
  counter();
  runSpeed=6.8;
  resultUntil=timer+2.8;
- $('result').hidden=false;
+ const choice=p.numbers[passedLane];
  $('result').dataset.correct=String(correct);
- $('resultBadge').textContent=correct?'せいかい！':'こたえは';
- $('equation').textContent=p.a+' ＋ '+p.b+' ＝ '+p.c;
+ $('resultBadge').textContent=correct?'○ せいかい！':'× おしい！';
+ $('correction').hidden=correct;
+ $('correction').textContent=correct?'':choice+' を えらんだね';
+ const sum=document.createElement('strong');
+ sum.textContent=p.c;
+ $('equation').replaceChildren(p.a+' ＋ '+p.b+' ＝ ',sum);
+ $('countAgain').hidden=correct;
+ if(!correct){
+   $('countAgain').replaceChildren(...$('dots').childNodes);
+   const row=document.createElement('div');
+   row.append(p.a+' ＋ '+p.b+' ＝ ',sum.cloneNode(true));
+   $('mistakes').append(row);
+   $('review').hidden=false;
+ }
  $('resultText').textContent=change===0?'わっか 0こ':'わっか '+(correct?'＋':'−')+Math.abs(change)+'こ';
+ $('result').hidden=false;
 }
 function burst(x,y,z,scale){particles.position.set(x,y,z);particles.visible=true;fx=1;particles.scale.setScalar(scale);}
 $('settings').onclick=()=>{state=clean();show('start');counter()};
@@ -279,7 +294,7 @@ function frame(dt){
       $('bossText').textContent='おうさまに かった！';
    }
    if(bossTime>(reduced?.95:1.9)){
-      ringBeam.visible=false;$('winText').textContent='とどけた わっか '+captured+'こ！ たしざん '+state.score+'もん せいかい！';show('win');counter();
+      ringBeam.visible=false;$('winText').textContent='とどけた わっか '+captured+'こ！\nたしざん '+state.score+'もん せいかい！';show('win');counter();
    }
  }
  const isQuiz=mode==='quiz'||mode==='cross';

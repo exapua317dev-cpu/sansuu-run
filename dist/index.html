@@ -9,8 +9,8 @@
 <label><input type="radio" name="level" value="20"><span>むずかしい<b>20まで</b></span></label>
 </fieldset><label class="pace"><input type="checkbox" id="waitGate">ゲートで とまって かんがえる</label><button id="play" class="main">はしる！</button><small>ゆびで ひだり・みぎへ</small></section>
 <section id="quiz" hidden><div id="sign"><div class="badge" id="quizBadge">たしざんゲート</div><h2 id="question"></h2><div id="dots" aria-hidden="true"></div></div><div id="answers"></div><p id="guide">↔ よこに いどう　↑ まえに すすむ</p></section>
-<section id="result" role="status" hidden><div class="badge" id="resultBadge"></div><h2 id="equation"></h2><p id="resultText"></p></section>
+<section id="result" role="status" hidden><div class="badge" id="resultBadge"></div><p id="correction"></p><p id="answerLabel">せいかいは</p><h2 id="equation"></h2><div id="countAgain" aria-hidden="true"></div><p id="resultText"></p></section>
 <section class="card boss" id="boss" hidden><div class="badge">さいごの チャレンジ</div><h2>ボス</h2><p id="bossText">わっかの ちからを とどけよう！</p><button id="power" class="main">わっかを とばす！</button></section>
-<section class="card" id="win" hidden><div class="badge">ゴール！</div><h2>やったね！</h2><p id="winText"></p><button id="replay" class="main">もう いっかい</button><button id="settings">キャラ・むずかしさを かえる</button></section>
+<section class="card" id="win" hidden><div class="badge">ゴール！</div><h2>やったね！</h2><p id="winText"></p><section id="review" hidden><p>こたえを おさらい</p><div id="mistakes"></div></section><button id="replay" class="main">もう いっかい</button><button id="settings">キャラ・むずかしさを かえる</button></section>
 <div id="pop" aria-live="polite"></div><nav id="control" hidden><button id="left" aria-label="ひだり">◀</button><span>よこに スワイプ</span><button id="right" aria-label="みぎ">▶</button></nav>
 </main><script type="module" src="./game.mjs"></script></body></html>
