@@ -1,6 +1,6 @@
-import {runners,bosses,reaction} from './cast.mjs?v=c7947b39ea';
+import {runners,bosses,reaction} from './cast.mjs?v=4b8ebdc763';
 import * as T from './vendor/three.module.min.js';
-import {clean,problem,grade,runnerScale} from './engine.mjs?v=c7947b39ea';
+import {clean,problem,grade,runnerScale} from './engine.mjs?v=4b8ebdc763';
 const $=id=>document.getElementById(id), panels=['start','quiz','result','boss','win'];
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const laneX=[-2.38,0,2.38], gateColors=[0xf9b1ca,0xffde87,0xa9ead5], gateCSS=['#f9bbd2','#ffe6a0','#bcefe0'];
@@ -129,7 +129,7 @@ function begin(){
  $('review').hidden=true;
  state=clean(Number(document.querySelector('input[name=level]:checked').value));
  distance=0;runSpeed=0;lane=1;hero.position.x=0;hero.scale.setScalar(runnerScale(0));captured=0;bossTime=0;
- cloud.rotation.set(0,0,0);cloud.scale.setScalar(1);particles.visible=false;fx=0;
+ cloud.position.set(0,3,0);cloud.rotation.set(0,0,0);cloud.scale.setScalar(1);particles.visible=false;fx=0;
  gates.forEach(g=>g.visible=true);
  populate();show('run');counter();$('pop').textContent='';
 }
@@ -194,12 +194,6 @@ function burst(x,y,z,scale){particles.position.set(x,y,z);particles.visible=true
 $('settings').onclick=()=>{state=clean();show('start');counter()};
 $('play').onclick=begin;$('replay').onclick=begin;
 $('left').onclick=()=>chooseLane(lane-1);$('right').onclick=()=>chooseLane(lane+1);
-$('power').onclick=()=>{
- if(mode!=='boss')return;bossTime=.001;$('power').disabled=true;
- $('bossText').textContent=enemy.name+'に とどけ！';
- if(state.rings===0)state.rings=1;
- captured=state.rings;counter();
-};
 let gesture=null, passedLane=null;
 const field=document.querySelector('main');
 // Keep quiz swipes from synthesizing clicks on the following screen.
@@ -258,7 +252,7 @@ window.addEventListener('keydown',e=>{
 const ringBeam=group(0,1.1,0);
 for(let i=0;i<7;i++)shape('torus',palette[i%5],[0,0,0],[.43,.43,.33],ringBeam);
 ringBeam.visible=false;
-function celebrate({hop,sway,turn}){
+function reactToRings({hop,sway,turn,fall}){
  let x=0, rise=0, roll=0, stretch=0;
  switch(enemy.motion){
    case 'float': rise=1.65*hop; stretch=.18*hop; roll=.3*sway; break;
@@ -266,10 +260,12 @@ function celebrate({hop,sway,turn}){
    case 'soar': x=.85*sway; rise=1.8*hop; roll=.55*sway; break;
    case 'bounce': rise=1.2*hop; stretch=-.23*hop; roll=.23*sway; break;
  }
- cloud.position.x=x;
- cloud.position.y+=rise;
- cloud.rotation.z=roll+turn;
- cloud.scale.set(1-stretch*.6,1+stretch,1);
+ const tip=fall*fall;
+ cloud.position.x=x+.65*tip;
+ cloud.position.y=T.MathUtils.lerp(cloud.position.y+rise,1.85,tip);
+ cloud.rotation.z=roll+turn-tip*Math.PI/2;
+ cloud.scale.z=1;
+ cloud.scale.set((1-stretch*.6)*(1-.32*tip),1+stretch,1);
 }
 function frame(dt){
  timer+=dt;
@@ -310,8 +306,11 @@ function frame(dt){
       }
    }
    if(distance>=end-2.9){
-     distance=end-2.9;show('boss');$('power').disabled=false;
-     $('bossText').textContent=state.rings?'わっかの ちからを とどけよう！':'おうえんの わっかで チャレンジ！';
+     distance=end-2.9;
+     show('boss');
+     captured=Math.max(1,state.rings);
+     bossTime=0;
+     $('bossText').textContent=state.rings?captured+'この わっかで チャレンジ！':'おうえんの わっかが きたよ！';
    }
  }
  const remaining=mode==='cross'?Math.max(0,gate-distance):Infinity;
@@ -325,31 +324,35 @@ function frame(dt){
  toy.rotation.z=run&&!reduced?(hero.position.x-laneX[lane])*.12:0;
  runner.children.slice(0,2).forEach((m,i)=>{m.position.z=run&&!reduced?Math.sin(timer*15+i*Math.PI)*.17:0});
  for(const o of rings){o.m.rotation.y=reduced?.12:Math.sin(timer*2+o.z)*.38;o.m.visible=!o.taken&&Math.abs(distance-o.z)<68;}
- cloud.position.y=3+(reduced?0:Math.sin(timer*2.2)*.18);
+ if(mode!=='win')cloud.position.y=3+(reduced?0:Math.sin(timer*2.2)*.18);
  if(fx>0){
   fx=Math.max(0,fx-dt*(reduced?3:2.1));particles.visible=fx>0;
   spark.forEach((m,i)=>{const f=(1-fx)*2.35,g=i*2.399;m.position.set(Math.cos(g)*f,.4+Math.sin(g)*f,Math.cos(i)*f*.4);m.scale.setScalar(.16*fx+.025)});
  }
- if(bossTime>0&&mode==='boss'){
+ if(mode==='boss'){
+   const launch=.45, impact=launch+(reduced?.55:1.25);
+   const previous=bossTime;
    bossTime+=dt;
-   const n=Math.min(1,bossTime/(reduced?.55:1.25));ringBeam.visible=n<1;
+   const n=Math.max(0,Math.min(1,(bossTime-launch)/(impact-launch)));
+   ringBeam.visible=n>0&&n<1;
    ringBeam.children.forEach((m,i)=>{
     const t=Math.max(0,Math.min(1,n*1.5-i*.06));m.position.set(hero.position.x*(1-t),1.2+t*1.95+Math.sin(t*Math.PI)*1.6,-distance-(end+5-distance)*t);
     m.rotation.y=t*2.2+i*.4;
    });
-   if(n===1){
-     const pose=reaction(captured,bossTime-(reduced?.55:1.25),reduced);
-     if(state.rings>0){
+   if(bossTime>=impact){
+     const pose=reaction(captured,bossTime-impact,reduced);
+     if(previous<impact){
        state.rings=0;
        counter();
        burst(0,3,-end-5,1+.45*pose.beats);
-       $('bossText').textContent=captured+'こ とどいた！ '+['','にっこり！','おおよろこび！','だいかんげき！'][pose.beats];
+       $('bossText').textContent=captured+'こ ヒット！';
      }
-     celebrate(pose);
+     reactToRings(pose);
+     if(pose.fall===1&&$('bossText').textContent!=='たおした！'){
+       $('bossText').textContent='たおした！';
+       if(!reduced)burst(.65,1,-end-5,1.5);
+     }
      if(pose.done){
-       cloud.position.x=0;
-       cloud.rotation.z=0;
-       cloud.scale.setScalar(1);
       ringBeam.visible=false;$('winText').textContent='とどけた わっか '+captured+'こ！\nたしざん '+state.score+'もん せいかい！';show('win');counter();
      }
    }
