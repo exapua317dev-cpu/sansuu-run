@@ -129,3 +129,22 @@ body[data-mode="run"] #goalCount{
  font-size:clamp(15px,4vw,22px);box-shadow:0 4px #154d8733
 }
 main:has(#result:not([hidden])) #goalCount{visibility:hidden}
+
+/* Grass-topped timber panels and inventory slots */
+.card,#sign,#health,#guide,#bossText,#control button,#answers span,#result,.meter,#goalCount,.badge,#pop,#settings,#hpTrack,#hpBar,#trail i{border-radius:3px}
+.card,#sign{
+ background:linear-gradient(#99dc46 0 5px,#529933 5px 10px,#96552d 10px 14px,transparent 14px),
+ repeating-linear-gradient(#fff1c9 0 32px,#fbe8b9 32px 34px);
+ border:4px solid #492e22;box-shadow:inset 0 0 0 4px #e1b16b,0 6px #794427,0 10px #392719;
+ color:#402d26
+}
+#start,#win,#sign{padding-top:19px}
+h1{color:#285932;text-shadow:0 2px #fff,0 4px #c09352;letter-spacing:-.04em}
+h1 span{color:#ad4716}
+:is(#levels,#runners) span{border-radius:2px;border-color:#755337;background:#fffcdf;box-shadow:inset 0 4px #ebcf94}
+:is(#levels,#runners) input:checked+span{background:#deff9c;border-color:#325a25;color:#213c17;box-shadow:inset 0 0 0 3px #90cb3d,0 2px #325a25}
+.card .main{border-radius:2px;border:3px solid #243b20;background:#367327;box-shadow:inset 0 4px #79bf38,0 4px #233c21;text-shadow:0 2px #17351c}
+#runners canvas{image-rendering:pixelated}
+#hpTrack,#health,#control button{border:3px solid #282433}
+#hpBar{background-image:repeating-linear-gradient(90deg,transparent 0 18px,#41183255 18px 20px)}
+@media(max-height:600px){#start,#sign{padding-top:14px}}
