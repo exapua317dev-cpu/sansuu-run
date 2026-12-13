@@ -21,4 +21,4 @@ export function grade(state, p, answer){
 }
 
 // Grow quickly at first, then taper off so the runner always fits the arch.
-export const runnerScale = rings => .8 + .6 * rings / (rings + 10);
+export const runnerScale = rings => 1.05 + .68 * rings / (rings + 14);

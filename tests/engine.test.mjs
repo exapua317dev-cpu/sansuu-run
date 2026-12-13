@@ -20,8 +20,9 @@ assert.equal(grade(s,q,0).state.rings,0);
 for(let k=0;k<3;k++) s=grade(s,q,q.c).state;
 assert.deepEqual(s,{limit:5,question:3,score:3,rings:3*q.c});
 s=grade(s,q,0).state;assert.equal(s.limit,5);assert.equal(s.rings,3*q.c-1);
+assert(runnerScale(0)>=1 && runnerScale(20)>1.4);
 for(let n=0;n<100;n++){
  assert(runnerScale(n+1)>runnerScale(n));
- assert(runnerScale(n+1)<1.4);
+ assert(runnerScale(n+1)<1.73);
 }
 console.log('6000 questions, bounds and unique choices; rewards, penalty floor, and difficulty pass');
