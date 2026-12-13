@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {clean,problem,grade,runnerScale} from '../dist/engine.mjs';
+import {course,clean,problem,grade,runnerScale} from '../dist/engine.mjs';
 let seed=311;
 const rng=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/2**32);
 for(const [min,limit] of [[2,5],[6,10],[11,20]]){
@@ -26,3 +26,10 @@ for(let n=0;n<100;n++){
  assert(runnerScale(n+1)<1.73);
 }
 console.log('6000 questions, bounds and unique choices; rewards, penalty floor, and difficulty pass');
+
+for(const [limit,count] of [[5,3],[10,5],[20,7]]){
+ const {positions,end}=course(limit);
+ assert.equal(positions.length,count);
+ assert.equal(end-positions[count-1],38);
+ for(let i=1;i<count;i++)assert.equal(positions[i]-positions[i-1],46);
+}

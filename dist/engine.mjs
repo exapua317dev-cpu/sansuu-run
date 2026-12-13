@@ -1,3 +1,9 @@
+export function course(limit){
+ const count={5:3,10:5,20:7}[limit];
+ if(!count)throw new RangeError('Unknown difficulty');
+ const positions=Array.from({length:count},(_,i)=>39+46*i);
+ return {positions,end:positions[count-1]+38};
+}
 export const clean = (limit=5) => ({limit, question:0, score:0, rings:0});
 export function problem(limit, random=Math.random, prev='') {
   const top=Math.max(5,Math.min(20,limit));
