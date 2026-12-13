@@ -43,3 +43,11 @@ export function ringVolley(rings){
  });
  return {total,size,shots,finish:shots[total-1].hit};
 }
+
+// Count parallel rings as alternatives, then add the actual answers for this run.
+export function bossTarget(limit,rows,questions){
+ const maximum=rows+questions.reduce((sum,q)=>sum+q.c,0);
+ const percent={5:55,10:60,20:65}[limit];
+ return Math.ceil(maximum*percent/100);
+}
+export const remainingHp=(target,hits)=>Math.max(0,target-hits);

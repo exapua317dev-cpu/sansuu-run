@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {ringVolley,course,clean,problem,grade,runnerScale} from '../dist/engine.mjs';
+import {bossTarget,remainingHp,ringVolley,course,clean,problem,grade,runnerScale} from '../dist/engine.mjs';
 let seed=311;
 const rng=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/2**32);
 for(const [min,limit] of [[2,5],[6,10],[11,20]]){
@@ -43,4 +43,11 @@ for(const rings of [0,1,9,10,11,25,30,99,200,241]){
    assert(launch<hit);
    if(i)assert(hit>shots[i-1].hit);
  });
+}
+for(const [limit,rows,sum,hp] of [[5,42,12,30],[10,66,41,65],[20,90,98,123]]){
+ const target=bossTarget(limit,rows,[{c:sum-4},{c:4}]);
+ assert.equal(target,hp);
+ assert.equal(remainingHp(target,hp-1),1);
+ assert.equal(remainingHp(target,hp),0);
+ assert.equal(remainingHp(target,hp+10),0);
 }
