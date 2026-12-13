@@ -1,6 +1,6 @@
-import {runners,bosses,reaction} from './cast.mjs?v=01f85f8db6';
+import {runners,bosses,reaction} from './cast.mjs?v=c7947b39ea';
 import * as T from './vendor/three.module.min.js';
-import {clean,problem,grade,runnerScale} from './engine.mjs?v=01f85f8db6';
+import {clean,problem,grade,runnerScale} from './engine.mjs?v=c7947b39ea';
 const $=id=>document.getElementById(id), panels=['start','quiz','result','boss','win'];
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const laneX=[-2.38,0,2.38], gateColors=[0xf9b1ca,0xffde87,0xa9ead5], gateCSS=['#f9bbd2','#ffe6a0','#bcefe0'];
@@ -109,6 +109,7 @@ const approach=20, stopAt=4.4, cruiseSpeed=6;
 let resultUntil=0, runSpeed=0, cameraBlend=0;
 const pointOnGate=new T.Vector3();
 function show(m){
+ if(!['run','quiz','cross'].includes(m))gesture=null;
  mode=m;document.body.dataset.mode=m;
  panels.forEach(id=>$(id).hidden=id!==m && !(id==='quiz'&&m==='cross'));
  $('control').hidden=m!=='run';
@@ -134,7 +135,7 @@ function begin(){
 }
 function chooseLane(n){
  lane=Math.min(2,Math.max(0,n));
- if(mode==='quiz')[...$('answers').children].forEach((b,i)=>b.setAttribute('aria-current',String(lane===i)));
+ if(mode==='quiz'||mode==='cross')[...$('answers').children].forEach((b,i)=>b.setAttribute('aria-current',String(lane===i)));
 }
 function quiz(){
  p=problem(state.limit,Math.random,last);last=p.key;
@@ -152,12 +153,11 @@ function quiz(){
    const b=document.createElement('span');b.textContent=v;b.style.setProperty('--gate',gateCSS[j]);
    $('answers').append(b);
  });
- $('guide').textContent=$('waitGate').checked?'↔ よこに いどう　↑ まえに すすむ':'↔ よこに うごいて ゲートを えらぼう';
+ $('guide').textContent=$('waitGate').checked?'タップ・ドラッグ　↑ すすむ':'タップ・ドラッグで いどう';
  show('quiz');chooseLane(lane);$('pop').textContent='';
 }
 function moveForward(){
  if(mode!=='quiz')return;
- gesture=null;
  passedLane=null;
  show('cross');
 }
@@ -204,26 +204,54 @@ let gesture=null, passedLane=null;
 const field=document.querySelector('main');
 // Keep quiz swipes from synthesizing clicks on the following screen.
 $('quiz').addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
+function canSteer(){
+ return mode==='run'||mode==='quiz'||(mode==='cross'&&passedLane===null);
+}
+// Match the projected spacing: distant gates are closer together than the
+// lanes at the runner's feet, especially on a tablet in landscape.
+function laneAt(x,y){
+ const bounds=field.getBoundingClientRect();
+ const atGate=(mode==='quiz'||mode==='cross') && y<bounds.top+bounds.height*.6;
+ const centers=atGate ? [...$('answers').children].map(label=>{
+   const box=label.getBoundingClientRect();
+   return box.left+box.width/2;
+ }) : laneX.map(worldX=>{
+   const pos=pointOnGate.set(worldX,1,-distance).project(camera);
+   return bounds.left+(1+pos.x)*bounds.width/2;
+ });
+ return x<(centers[0]+centers[1])/2?0:x>(centers[1]+centers[2])/2?2:1;
+}
 field.addEventListener('pointerdown',e=>{
- if(!e.isPrimary||!['run','quiz'].includes(mode)||e.target.closest('button'))return;
- gesture={id:e.pointerId,x:e.clientX,y:e.clientY};
+ if(!e.isPrimary||e.button!==0||!canSteer()||e.target.closest('button,input,label'))return;
+ // In wait mode an upward stroke can start anywhere without changing lane.
+ const pending=mode==='quiz'&&$('waitGate').checked;
+ gesture={id:e.pointerId,x:e.clientX,y:e.clientY,pending};
  field.setPointerCapture?.(e.pointerId);
+ if(!pending)chooseLane(laneAt(e.clientX,e.clientY));
 });
-field.addEventListener('pointermove',e=>{
- if(gesture?.id!==e.pointerId)return;
+function steer(e){
+ if(gesture?.id!==e.pointerId||!canSteer())return;
  const dx=e.clientX-gesture.x;
  const up=gesture.y-e.clientY;
- if(mode==='quiz' && $('waitGate').checked && up>=40 && up>Math.abs(dx)){
+ if(mode==='quiz'&&$('waitGate').checked&&up>=40&&up>Math.abs(dx)){
+   gesture=null;
    moveForward();
    return;
  }
- if(Math.abs(dx)>=36&&Math.abs(dx)>Math.abs(e.clientY-gesture.y)*.9){
-   chooseLane(lane+Math.sign(dx)); gesture.x=e.clientX;gesture.y=e.clientY;
+ if(Math.abs(dx)>=6 || (gesture.pending&&e.type==='pointerup'&&Math.abs(up)<12)){
+   gesture.pending=false;
+   chooseLane(laneAt(e.clientX,e.clientY));
+   gesture.x=e.clientX;
+   gesture.y=e.clientY;
  }
-});
-for(const event of ['pointerup','pointercancel','lostpointercapture'])field.addEventListener(event,()=>{gesture=null});
+}
+field.addEventListener('pointermove',steer);
+field.addEventListener('pointerup',steer);
+for(const event of ['pointerup','pointercancel','lostpointercapture']){
+ field.addEventListener(event,e=>{if(gesture?.id===e.pointerId)gesture=null});
+}
 window.addEventListener('keydown',e=>{
- if(!['run','quiz'].includes(mode))return;
+ if(!canSteer())return;
  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();chooseLane(lane+(e.key==='ArrowLeft'?-1:1))}
  if(e.key==='ArrowUp'&&$('waitGate').checked&&mode==='quiz'&&!(e.target instanceof HTMLButtonElement)){e.preventDefault();moveForward()}
 });
@@ -267,9 +295,10 @@ function frame(dt){
  }else if(mode==='cross'){
    const speed=$('waitGate').checked||distance>=gate?6.8:cruiseSpeed;
    distance+=dt*speed;
-   // Record the arch at the instant the runner crosses its plane.
+   // Complete even a last-frame lane change at the gate.
    if(old<gate && distance>=gate){
-     passedLane=laneX.findIndex(x=>Math.abs(hero.position.x-x)<.83);
+     hero.position.x=laneX[lane];
+     passedLane=lane;
    }
    if(distance>=gate+1.6)finishGate(passedLane);
  }
@@ -285,7 +314,9 @@ function frame(dt){
      $('bossText').textContent=state.rings?'わっかの ちからを とどけよう！':'おうえんの わっかで チャレンジ！';
    }
  }
- hero.position.x+=(laneX[lane]-hero.position.x)*Math.min(1,dt*14);
+ const remaining=mode==='cross'?Math.max(0,gate-distance):Infinity;
+ const follow=Math.max(1-Math.exp(-22*dt),1-Math.min(1,remaining/1.5));
+ hero.position.x+=(laneX[lane]-hero.position.x)*follow;
  hero.position.z=-distance;
  const targetScale=runnerScale(state.rings);
  hero.scale.setScalar(reduced?targetScale:T.MathUtils.damp(hero.scale.x,targetScale,12,dt));
