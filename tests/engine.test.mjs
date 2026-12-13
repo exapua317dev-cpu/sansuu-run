@@ -51,3 +51,13 @@ for(const [limit,rows,sum,hp] of [[5,42,12,30],[10,66,41,65],[20,90,98,123]]){
  assert.equal(remainingHp(target,hp),0);
  assert.equal(remainingHp(target,hp+10),0);
 }
+for(const stock of [1,29,30,31,99,220]){
+ const {shots,finish}=ringVolley(stock,30);
+ assert.equal(shots.length,Math.min(stock,30));
+ assert.equal(finish,shots.at(-1).hit);
+ if(stock>=30){
+   assert.equal(remainingHp(30,shots.filter(s=>s.hit<=finish-.08).length),1);
+   assert.equal(remainingHp(30,shots.length),0);
+ }
+}
+assert.deepEqual([5,10,20].map(limit=>course(limit).runMultiplier),[1,1.15,1.3]);

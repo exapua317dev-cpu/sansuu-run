@@ -2,7 +2,7 @@ export function course(limit){
  const count={5:3,10:5,20:7}[limit];
  if(!count)throw new RangeError('Unknown difficulty');
  const positions=Array.from({length:count},(_,i)=>39+46*i);
- return {positions,end:positions[count-1]+38};
+ return {runMultiplier:{5:1,10:1.15,20:1.3}[limit],positions,end:positions[count-1]+38};
 }
 export const clean = (limit=5) => ({limit, question:0, score:0, rings:0});
 export function problem(limit, random=Math.random, prev='') {
@@ -30,15 +30,16 @@ export function grade(state, p, answer){
 export const runnerScale = rings => 1.05 + .68 * rings / (rings + 14);
 
 // Up to ten volleys. Stagger arrivals within a volley so HP counts down.
-export function ringVolley(rings){
- const total=Math.max(1,rings);
- const size=Math.ceil(total/10);
+export function ringVolley(rings,target=Infinity){
+ const total=Math.min(target,Math.max(1,rings));
+ const size=Math.min(total,Math.ceil(rings/10)||1);
  const flight=.66;
  const shots=Array.from({length:total},(_,i)=>{
    const slot=i%size;
    const width=Math.min(size,total-i+slot);
-   const launch=.55+Math.floor(i/size)*.42;
-   const hit=launch+flight+.28*slot/width;
+   const launch=.55+Math.floor(i/size)*.39;
+   // Separate the final hits so even a large volley shows the last HP.
+   const hit=launch+flight+.28*slot/width+.12*Math.max(0,i-total+4);
    return {launch,hit,offset:(slot-(width-1)/2)*Math.min(.86,5/width)};
  });
  return {total,size,shots,finish:shots[total-1].hit};
