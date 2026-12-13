@@ -1,6 +1,6 @@
-import {runners,bosses} from './cast.mjs';
+import {runners,bosses} from './cast.mjs?v=23ac4c2';
 import * as T from './vendor/three.module.min.js';
-import {clean,problem,grade,runnerScale} from './engine.mjs';
+import {clean,problem,grade,runnerScale} from './engine.mjs?v=23ac4c2';
 const $=id=>document.getElementById(id), panels=['start','quiz','result','boss','win'];
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const laneX=[-2.38,0,2.38], gateColors=[0xf9b1ca,0xffde87,0xa9ead5], gateCSS=['#f9bbd2','#ffe6a0','#bcefe0'];
