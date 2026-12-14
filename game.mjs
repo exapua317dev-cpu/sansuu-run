@@ -1,6 +1,8 @@
-import {runners,bosses,reaction} from './cast.mjs?v=d85dd3a291';
+import {setupSound} from './sound.mjs?v=a75288fd5b';
+const sound=setupSound(document.getElementById('sound'));
+import {armor,runners,bosses,reaction} from './cast.mjs?v=a75288fd5b';
 import * as T from './vendor/three.module.min.js';
-import {bossTarget,remainingHp,ringVolley,course,clean,problem,grade,runnerScale} from './engine.mjs?v=d85dd3a291';
+import {bossTarget,remainingHp,ringVolley,course,clean,problem,grade,armorTier} from './engine.mjs?v=a75288fd5b';
 const $=id=>document.getElementById(id), panels=['start','quiz','result','boss','win'];
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const laneX=[-2.38,0,2.38], gateColors=[0xf9b1ca,0xffde87,0xa9ead5], gateCSS=['#f9bbd2','#ffe6a0','#bcefe0'];
@@ -72,6 +74,23 @@ function makeModel(parent,blocks){
  return model;
 }
 const figures=runners.map(r=>makeModel(toy,r.blocks));
+hero.scale.setScalar(1.18);
+const suits=armor.map(item=>makeModel(toy,item.blocks));
+let tier=0,armorUntil=0;
+suits[tier].visible=true;
+function equip(){
+ const next=armorTier(state.rings);
+ if(next===tier)return;
+ suits[tier].visible=false;
+ suits[next].visible=true;
+ if(next>tier){
+   armorUntil=timer+1.25;
+   flash(armor[next].name+'の よろい！');
+   popUntil=armorUntil;
+   if(timer>=quietUntil)sound('equip');
+ }
+ tier=next;
+}
 let runner=figures[0],opponent,enemy;
 runner.visible=true;
 runners.forEach(({name,blocks},i)=>{
@@ -134,7 +153,7 @@ for(const option of document.querySelectorAll('input[name=level]')){
 selectCourse(5);
 const gemColor=0x00dafa;
 const traps=[];
-let resetUntil=0;
+let resetUntil=0,quietUntil=0;
 function addTrap(z,l){
   const m=group(laneX[l],0,-z);
   shape('box',0xe62620,[0,.76,0],[1.45,1.52,1.45],m);
@@ -144,7 +163,7 @@ function addTrap(z,l){
 }
 function populate(){
   traps.forEach(o=>scene.remove(o.m));traps.length=0;
-  resetUntil=0;
+  resetUntil=quietUntil=0;
   rings.forEach(o=>scene.remove(o.m));rings=[];
   let prev=1;
   const ends=[...positions,end].map(z=>z-5), starts=[6,...positions.map(z=>z+3)];
@@ -168,12 +187,14 @@ const approach=20, stopAt=4.4, cruiseSpeed=6;
 let stride=0,resultUntil=0, runSpeed=0, cameraBlend=0;
 const pointOnGate=new T.Vector3();
 function show(m){
+ sound.music(m);
  if(!['run','quiz','cross'].includes(m))gesture=null;
  mode=m;document.body.dataset.mode=m;
  panels.forEach(id=>$(id).hidden=id!==m && !(id==='quiz'&&m==='cross'));
  $('control').hidden=m!=='run';
 }
 function counter(){
+ if(mode!=='boss'&&mode!=='win')equip();
  const count=$('count');
  if(!reduced && state.rings>Number(count.textContent)){
    count.animate([{transform:'scale(1)'},{transform:'scale(1.18)'},{transform:'scale(1)'}],260);
@@ -181,13 +202,13 @@ function counter(){
  count.textContent=state.rings;
  [...$('trail').children].forEach((el,i)=>el.classList.toggle('done',i<state.question||i===positions.length&&mode==='win'))}
 function flash(str){$('pop').textContent=str;popUntil=timer+.85}
-function begin(){
+function begin(){ sound('start');
  if(!gameOk)return;
  pickCast();
  $('mistakes').replaceChildren();
  $('review').hidden=true;
  state=clean(Number(document.querySelector('input[name=level]:checked').value));
- distance=0;runSpeed=0;lane=1;hero.position.x=0;hero.scale.setScalar(runnerScale(0));captured=0;bossTime=0;
+ distance=0;runSpeed=0;lane=1;hero.position.x=0;armorUntil=0;captured=0;bossTime=0;
  cloud.position.set(0,3,0);cloud.rotation.set(0,0,0);cloud.scale.setScalar(1);particles.visible=false;fx=0;
  selectCourse(state.limit);
  populate();
@@ -230,8 +251,10 @@ function moveForward(){
 }
 function finishGate(passedLane){
  gates[state.question].visible=false;
- const {correct,state:next}=grade(state,p,p.numbers[passedLane]);
+ const {correct,state:next}=grade(state,p,p.numbers[passedLane]); sound(correct?'right':'retry');
  const change=next.rings-state.rings;
+ quietUntil=timer+.55;
+ const upgraded=armorTier(next.rings)>tier;
  state=next;
  if(correct){burst(laneX[lane],1,-distance,1)}
  show('run');
@@ -255,6 +278,7 @@ function finishGate(passedLane){
    $('review').hidden=false;
  }
  $('resultText').textContent=change===0?'ダイヤ 0こ':'ダイヤ '+(correct?'＋':'−')+Math.abs(change)+'こ';
+ if(upgraded)$('resultText').textContent+=' ・ '+armor[tier].name+'の よろい！';
  $('result').hidden=false;
 }
 function burst(x,y,z,scale){particles.position.set(x,y,z);particles.visible=true;fx=1;particles.scale.setScalar(scale);}
@@ -345,7 +369,8 @@ function flyRings(){
    counter();
  }
  if(hp!==remainingHp(target,hits)){
-   showHealth(remainingHp(target,hits));
+   showHealth(remainingHp(target,hits)); if(!hp)sound.music('done');
+   sound(hp?'hit':'win');
    $('bossText').textContent=hits+'こ ヒット！';
  }
 }
@@ -362,7 +387,7 @@ function showRecord(){
 }
 $('levels').addEventListener('change',showRecord);
 showRecord();
-function finishBattle(){
+function finishBattle(){ if(hp)sound('finish');
  const points=100*state.score+captured;
  const old=readRecord();
  const best=Math.max(old.best,points);
@@ -435,7 +460,7 @@ function frame(dt){
          state.rings=0;
          counter();
          document.getElementById("pop").textContent='';
-         resetUntil=timer+1.25;
+         resetUntil=timer+1.25;quietUntil=timer+.48; sound('reset');
          burst(laneX[trap.l],1,-distance,1);
        }
      }
@@ -443,8 +468,8 @@ function frame(dt){
    for(const o of rings){
       if(!o.taken&&o.l===lane&&Math.abs(o.z-distance)<1&&o.z>old-1&&Math.abs(hero.position.x-laneX[o.l])<.95){
         for(const other of rings)if(other.z===o.z){other.taken=true;other.m.visible=false}
-        state.rings++;
-        resetUntil=0;counter();flash('ダイヤ ＋1');burst(laneX[lane],.75,-distance,.72);
+        state.rings++; if(timer>=quietUntil&&armorTier(state.rings)===tier)sound('gem');
+        resetUntil=0;counter();if(timer>=armorUntil)flash('ダイヤ ＋1');burst(laneX[lane],.75,-distance,.72);
       }
    }
    if(distance>=end-2.9){
@@ -463,8 +488,6 @@ function frame(dt){
  const follow=Math.max(1-Math.exp(-22*dt),1-Math.min(1,remaining/1.5));
  hero.position.x+=(laneX[lane]-hero.position.x)*follow;
  hero.position.z=-distance;
- const targetScale=runnerScale(state.rings);
- hero.scale.setScalar(reduced?targetScale:T.MathUtils.damp(hero.scale.x,targetScale,12,dt));
  const run=distance>old;
  if(run)stride+=dt*15*(mode==='run'?runMultiplier:1);
  toy.position.y=run&&!reduced?Math.abs(Math.sin(stride))*.12:0;
@@ -585,7 +608,9 @@ function fallbackRenderer(){
    // Project the same blocks used by WebGL, painting distant faces first.
    function drawModel(model){
      model.updateWorldMatrix(true,true);
-     const pieces=model.children.map(mesh=>{
+     const parts=model===runner?[...model.children,...suits[tier].children]:model.children;
+     if(model===runner)suits[tier].updateWorldMatrix(true,true);
+     const pieces=parts.map(mesh=>{
        const center=new T.Vector3().setFromMatrixPosition(mesh.matrixWorld);
        return {mesh,depth:center.applyMatrix4(cam.matrixWorldInverse).z};
      });
