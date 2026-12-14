@@ -1,19 +1,25 @@
 export function course(limit){
- const count={5:3,10:5,20:7}[limit];
+ const count={5:3,10:5,20:7,99:10}[limit];
  if(!count)throw new RangeError('Unknown difficulty');
  const positions=Array.from({length:count},(_,i)=>39+46*i);
- return {runMultiplier:{5:1,10:1.15,20:1.3}[limit],positions,end:positions[count-1]+38};
+ return {runMultiplier:{5:1,10:1.15,20:1.3,99:1.5}[limit],positions,end:positions[count-1]+38};
 }
 export const clean = (limit=5) => ({limit, question:0, score:0, rings:0});
 export function problem(limit, random=Math.random, prev='') {
-  const top=Math.max(5,Math.min(20,limit));
-  const min=top===20?11:top===10?6:2;
+  const top=limit===99?99:Math.max(5,Math.min(20,limit));
+  const min=top===99?30:top===20?11:top===10?6:2;
   const choices=[];
-  for(let a=1;a<top;a++)for(let b=1;b<=top-a;b++)if(a<=10 && b<=10 && a+b>=min && a+'+'+b!==prev) choices.push([a,b]);
+  const start=top===99?11:1;
+  const max=top===99?88:10;
+  for(let a=start;a<=max;a++)for(let b=start;b<=Math.min(max,top-a);b++){
+    if(top===99 && a%10+b%10<10)continue;
+    if(a+b>=min && a+'+'+b!==prev)choices.push([a,b]);
+  }
   const [a,b]=choices[Math.floor(random()*choices.length)];
   const c=a+b, wrong=[];
   for(let k=0;k<2;k++){
-    const pool=[c-1,c+1,c-2,c+2].filter(n=>n>=(min===2?1:min)&&n<=top&& !wrong.includes(n));
+    const candidates=top===99?(k===0?[c-10,c+10]:[c-1,c+1,c-2,c+2]):[c-1,c+1,c-2,c+2];
+    const pool=candidates.filter(n=>n>=(min===2?1:min)&&n<=top&& !wrong.includes(n));
     wrong.push(pool[Math.floor(random()*pool.length)]);
   }
   const numbers=[c,...wrong];
@@ -47,7 +53,7 @@ export function ringVolley(rings,target=Infinity){
 // Count parallel rings as alternatives, then add the actual answers for this run.
 export function bossTarget(limit,rows,questions){
  const maximum=rows+questions.reduce((sum,q)=>sum+q.c,0);
- const percent={5:55,10:60,20:65}[limit];
+ const percent={5:55,10:60,20:65,99:75}[limit];
  return Math.ceil(maximum*percent/100);
 }
 export const remainingHp=(target,hits)=>Math.max(0,target-hits);

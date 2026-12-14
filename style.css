@@ -30,7 +30,6 @@ body[data-mode="cross"] #guide{display:none}
  #dots{margin:2px 0}
 }
 #quiz{position:absolute;inset:0;touch-action:none}
-.pace{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;font-size:clamp(13px,4vw,16px);cursor:pointer}.pace input{width:20px;height:20px;accent-color:#107e6e}
 
 /* Keep the course and the ring counter visible during feedback. */
 main:has(#result:not([hidden])) :is(.logo,#trail,#pop){visibility:hidden}
@@ -157,3 +156,38 @@ h1 span{color:#ad4716}
 #sound{position:absolute;z-index:8;right:clamp(12px,4vw,34px);top:calc(max(env(safe-area-inset-top),13px) + 78px);width:44px;height:44px;padding:0;border:2px solid #fff;border-radius:4px;background:#effaff;box-shadow:0 3px #29557b66;font-size:21px}
 @media(max-width:600px){#sound{top:calc(max(env(safe-area-inset-top),13px) + 60px)}}
 #runners canvas{background:#28395c;border-radius:3px}
+#expert{grid-column:1/-1}
+#levels #expert span{display:flex;align-items:center;justify-content:center;gap:10px;background:#402752;color:white;border-color:#261337;box-shadow:inset 0 3px #774e93}
+#levels #expert input:checked+span{background:#702480;border-color:#492146;box-shadow:inset 0 0 0 3px #ffce42;color:#fff69d}
+@media(max-height:600px){#levels #expert span{padding:4px 0}#start .badge{font-size:11px}#start{max-height:calc(100% - 124px)}}
+.card .rankOpen{display:block;margin:4px auto;background:#fff2bd;color:#523412;border:2px solid #a16b34;border-radius:3px;padding:5px 15px;font-size:15px;min-height:36px}
+#ranking{width:min(94vw,395px);max-height:90dvh;padding:14px 10px 20px;background:#fff1c9;color:#402d26;text-align:center;border:4px solid #56341e;overflow:auto;touch-action:pan-y}
+#ranking::backdrop{background:#10253ba8}
+#ranking h2{font-size:22px}
+#rankLevel{margin:4px;color:#295936}
+#leaders{padding:0;margin:8px 0}
+#leaders li{display:flex;align-items:center;justify-content:space-between;padding:7px 5px;background:#fffcf0;margin:3px 0;font-size:14px}
+#leaders li:first-child{background:#ffdc6b}
+#leaders span{font-size:12px}
+#leaders b{color:#225736}
+#ranking .main{margin-top:8px}
+@media(max-height:650px){
+ #ranking{padding:8px 10px 12px}
+ #ranking h2{margin:0;font-size:19px}
+ #leaders li{padding-block:4px}
+ #ranking .main{min-height:40px;padding:4px}
+}
+.playerRow,.playerRow label{display:flex;align-items:center;gap:5px;font-size:13px;white-space:nowrap}
+.playerRow label{flex:1;min-width:0}
+#nickname{width:100%;min-width:0;background:white;border:2px solid #805432;border-radius:3px;padding:6px 4px;font:700 16px system-ui;color:#183b58;user-select:text;-webkit-user-select:text}
+.playerRow .rankOpen{font-size:13px;padding:5px 7px}
+#leaders li{display:grid;grid-template-columns:34px 1fr 60px;line-height:1.2}
+#leaders li div{text-align:left;min-width:0}
+#leaders bdi{display:block;overflow-wrap:anywhere}
+#leaders span{display:block;font-size:11px;color:#634e38}
+#leaders b{text-align:right}
+@media(max-height:650px){#leaders li{padding-block:2px}}
+#rankTabs button{background:#fff9eb;color:#533c2a;border:2px solid #845f37;padding:7px 14px}
+#rankTabs button[aria-pressed=true]{background:#305f33;color:white}
+#shareRun small{display:block;white-space:normal;overflow-wrap:anywhere}
+#shareRun button:disabled{opacity:.7}
