@@ -26,8 +26,7 @@ export function grade(state, p, answer){
   return {correct,state:{...state,rings,question:state.question+1,score:state.score+Number(correct)}};
 }
 
-// Grow quickly at first, then taper off so the runner always fits the arch.
-export const runnerScale = rings => 1.05 + .68 * rings / (rings + 14);
+export const armorTier = diamonds => Math.min(6,Math.floor(Math.max(0,diamonds)/10));
 
 // Up to ten volleys. Stagger arrivals within a volley so HP counts down.
 export function ringVolley(rings,target=Infinity){

@@ -154,3 +154,5 @@ h1 span{color:#ad4716}
 #start .badge{display:inline-block;color:#94261c;background:#ffe298;font-size:13px}
 #levels legend #record{display:inline;color:#285932;font-size:12px}
 #points{color:#235f29;font-size:20px;font-weight:900}
+#sound{position:absolute;z-index:8;right:clamp(12px,4vw,34px);top:calc(max(env(safe-area-inset-top),13px) + 78px);width:44px;height:44px;padding:0;border:2px solid #fff;border-radius:4px;background:#effaff;box-shadow:0 3px #29557b66;font-size:21px}
+@media(max-width:600px){#sound{top:calc(max(env(safe-area-inset-top),13px) + 60px)}}

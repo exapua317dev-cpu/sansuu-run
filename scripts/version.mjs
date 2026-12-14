@@ -1,6 +1,6 @@
 import {readFileSync,writeFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-const files=['index.html','style.css','game.mjs','engine.mjs','cast.mjs','update.js'];
+const files=['index.html','style.css','game.mjs','engine.mjs','cast.mjs','update.js','sound.mjs'];
 const hash=createHash('sha256');
 const source=files.map(file=>{
  const path=new URL('../dist/'+file, import.meta.url);

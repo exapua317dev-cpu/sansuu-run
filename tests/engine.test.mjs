@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {bossTarget,remainingHp,ringVolley,course,clean,problem,grade,runnerScale} from '../dist/engine.mjs';
+import {bossTarget,remainingHp,ringVolley,course,clean,problem,grade,armorTier} from '../dist/engine.mjs';
 let seed=311;
 const rng=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/2**32);
 for(const [min,limit] of [[2,5],[6,10],[11,20]]){
@@ -20,11 +20,7 @@ assert.equal(grade(s,q,0).state.rings,0);
 for(let k=0;k<3;k++) s=grade(s,q,q.c).state;
 assert.deepEqual(s,{limit:5,question:3,score:3,rings:3*q.c});
 s=grade(s,q,0).state;assert.equal(s.limit,5);assert.equal(s.rings,3*q.c-1);
-assert(runnerScale(0)>=1 && runnerScale(20)>1.4);
-for(let n=0;n<100;n++){
- assert(runnerScale(n+1)>runnerScale(n));
- assert(runnerScale(n+1)<1.73);
-}
+assert.deepEqual([0,9,10,19,20,29,30,39,40,49,50,59,60,220].map(armorTier),[0,0,1,1,2,2,3,3,4,4,5,5,6,6]);
 console.log('6000 questions, bounds and unique choices; rewards, penalty floor, and difficulty pass');
 
 for(const [limit,count] of [[5,3],[10,5],[20,7]]){
