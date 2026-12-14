@@ -156,10 +156,12 @@ h1 span{color:#ad4716}
 #sound{position:absolute;z-index:8;right:clamp(12px,4vw,34px);top:calc(max(env(safe-area-inset-top),13px) + 78px);width:44px;height:44px;padding:0;border:2px solid #fff;border-radius:4px;background:#effaff;box-shadow:0 3px #29557b66;font-size:21px}
 @media(max-width:600px){#sound{top:calc(max(env(safe-area-inset-top),13px) + 60px)}}
 #runners canvas{background:#28395c;border-radius:3px}
-#expert{grid-column:1/-1}
-#levels #expert span{display:flex;align-items:center;justify-content:center;gap:10px;background:#402752;color:white;border-color:#261337;box-shadow:inset 0 3px #774e93}
-#levels #expert input:checked+span{background:#702480;border-color:#492146;box-shadow:inset 0 0 0 3px #ffce42;color:#fff69d}
-@media(max-height:600px){#levels #expert span{padding:4px 0}#start .badge{font-size:11px}#start{max-height:calc(100% - 124px)}}
+#levels{grid-template-columns:repeat(6,minmax(0,1fr))}
+#levels label{grid-column:span 2}
+#levels label:is(#expert,#oni){grid-column:span 3}
+#levels :is(#expert,#oni) span{display:block;background:#402752;color:white;border-color:#261337;box-shadow:inset 0 3px #774e93}
+#levels :is(#expert,#oni) input:checked+span{background:#702480;border-color:#492146;box-shadow:inset 0 0 0 3px #ffce42;color:#fff69d}
+@media(max-height:600px){#levels :is(#expert,#oni) span{padding:4px 0}#start .badge{font-size:11px}#start{max-height:calc(100% - 124px)}}
 .card .rankOpen{display:block;margin:4px auto;background:#fff2bd;color:#523412;border:2px solid #a16b34;border-radius:3px;padding:5px 15px;font-size:15px;min-height:36px}
 #ranking{width:min(94vw,395px);max-height:90dvh;padding:14px 10px 20px;background:#fff1c9;color:#402d26;text-align:center;border:4px solid #56341e;overflow:auto;touch-action:pan-y}
 #ranking::backdrop{background:#10253ba8}
@@ -191,3 +193,5 @@ h1 span{color:#ad4716}
 #rankTabs button[aria-pressed=true]{background:#305f33;color:white}
 #shareRun small{display:block;white-space:normal;overflow-wrap:anywhere}
 #shareRun button:disabled{opacity:.7}
+
+#levels #oni input:not(:checked)+span{background:#5a202b;box-shadow:inset 0 3px #a53b44}

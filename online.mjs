@@ -13,11 +13,11 @@ async function rpc(fn,body){
      body:JSON.stringify(body),signal:controller.signal
    });
    if(!response.ok)throw new Error('Ranking unavailable');
-   if(fn==='sansuu_top')return await response.json();
+   if(fn.startsWith('sansuu_top'))return await response.json();
  }finally{clearTimeout(timer)}
 }
 export async function top(level){
- const rows=await rpc('sansuu_top',{p_level:level});
+ const rows=await rpc(level===29?'sansuu_top29':'sansuu_top',{p_level:level});
  return rows.slice(0,10).map(row=>({...row,date:row.played}));
 }
 export function submit(entry){
