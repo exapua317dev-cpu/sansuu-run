@@ -1,8 +1,8 @@
-import {setupSound} from './sound.mjs?v=a75288fd5b';
+import {setupSound} from './sound.mjs?v=01ed4e0c5c';
 const sound=setupSound(document.getElementById('sound'));
-import {armor,runners,bosses,reaction} from './cast.mjs?v=a75288fd5b';
+import {armor,runners,bosses,reaction} from './cast.mjs?v=01ed4e0c5c';
 import * as T from './vendor/three.module.min.js';
-import {bossTarget,remainingHp,ringVolley,course,clean,problem,grade,armorTier} from './engine.mjs?v=a75288fd5b';
+import {bossTarget,remainingHp,ringVolley,course,clean,problem,grade,armorTier} from './engine.mjs?v=01ed4e0c5c';
 const $=id=>document.getElementById(id), panels=['start','quiz','result','boss','win'];
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const laneX=[-2.38,0,2.38], gateColors=[0xf9b1ca,0xffde87,0xa9ead5], gateCSS=['#f9bbd2','#ffe6a0','#bcefe0'];
@@ -91,7 +91,7 @@ function equip(){
  }
  tier=next;
 }
-let runner=figures[0],opponent,enemy;
+let gait=runners[0].gait,runner=figures[0],opponent,enemy;
 runner.visible=true;
 runners.forEach(({name,blocks},i)=>{
  const label=document.createElement('label');
@@ -100,7 +100,7 @@ runners.forEach(({name,blocks},i)=>{
  const ctx=label.querySelector('canvas').getContext('2d');
  for(const [color,x,y,z,w,h] of [...blocks].sort((a,b)=>b[3]-a[3])){
    ctx.fillStyle='#'+color.toString(16).padStart(6,'0');
-   ctx.fillRect(54-(x+w/2)*51,113-(y+h/2)*51,w*51,h*51);
+   ctx.fillRect(54-(x+w/2)*36,113-(y+h/2)*36,w*36,h*36);
  }
  $('runners').append(label);
 });
@@ -110,7 +110,9 @@ const cloud=group(0,3,0,cloudBoss);
 const opponents=bosses.map(b=>makeModel(cloud,b.blocks));
 function pickCast(){
  runner.visible=false;
- runner=figures[Number(document.querySelector('input[name=runner]:checked').value)];
+ const index=Number(document.querySelector('input[name=runner]:checked').value);
+ runner=figures[index];
+ gait=runners[index].gait;
  runner.visible=true;
  const pool=bosses.filter(b=>b!==enemy);
  enemy=pool[Math.floor(Math.random()*pool.length)];
@@ -489,10 +491,20 @@ function frame(dt){
  hero.position.x+=(laneX[lane]-hero.position.x)*follow;
  hero.position.z=-distance;
  const run=distance>old;
- if(run)stride+=dt*15*(mode==='run'?runMultiplier:1);
- toy.position.y=run&&!reduced?Math.abs(Math.sin(stride))*.12:0;
- toy.rotation.z=run&&!reduced?(hero.position.x-laneX[lane])*.12:0;
- runner.children.slice(0,2).forEach((m,i)=>{m.position.z=run&&!reduced?Math.sin(stride+i*Math.PI)*.17:0});
+ // Animate the costume only. Steering and pickup tests use the hero root.
+ const moving=run&&!reduced;
+ const hover=gait==='hover',rattle=gait==='rattle';
+ if(moving)stride+=dt*(rattle?19:12)*(mode==='run'?runMultiplier:1);
+ const step=moving&&!hover?Math.sin(stride):0;
+ toy.position.y=hover?.16+(reduced?0:.11*Math.sin(timer*4)):Math.abs(step)*(rattle?.16:.08);
+ toy.rotation.x=moving&&gait==='shuffle'?-.09:0;
+ toy.rotation.z=(moving?(hero.position.x-laneX[lane])*.12:0)+
+   (hover&&!reduced?.05*Math.sin(timer*3):step*(rattle?.035:.075));
+ for(let i=0;i<2;i++){
+   const foot=runner.children[i];
+   foot.position.z=(i?1:-1)*step*(rattle?.24:.16);
+   foot.rotation.x=rattle?step*(i?.38:-.38):0;
+ }
  for(const o of rings){o.m.rotation.y=reduced?.12:Math.sin(timer*2+o.z)*.38;o.m.visible=!o.taken&&Math.abs(distance-o.z)<68;}
  if(mode!=='win')cloud.position.y=3+(reduced?0:Math.sin(timer*2.2)*.18);
  if(fx>0){
