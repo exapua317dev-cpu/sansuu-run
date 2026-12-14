@@ -1,9 +1,9 @@
-import {configured,top as onlineTop,submit} from './online.mjs?v=b9a2048dfa';
-import {setupSound} from './sound.mjs?v=b9a2048dfa';
+import {configured,top as onlineTop,submit} from './online.mjs?v=17fa0c08cb';
+import {setupSound} from './sound.mjs?v=17fa0c08cb';
 const sound=setupSound(document.getElementById('sound'));
-import {armor,runners,bosses,reaction} from './cast.mjs?v=b9a2048dfa';
+import {armor,runners,bosses,reaction} from './cast.mjs?v=17fa0c08cb';
 import * as T from './vendor/three.module.min.js';
-import {bossTarget,remainingHp,ringVolley,course,clean,problem,grade,armorTier} from './engine.mjs?v=b9a2048dfa';
+import {bossTarget,remainingHp,ringVolley,course,clean,problem,grade,armorTier} from './engine.mjs?v=17fa0c08cb';
 const $=id=>document.getElementById(id), panels=['start','quiz','result','boss','win'];
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const laneX=[-2.38,0,2.38], gateColors=[0xf9b1ca,0xffde87,0xa9ead5], gateCSS=['#f9bbd2','#ffe6a0','#bcefe0'];
@@ -186,7 +186,7 @@ function populate(){
   }
   function addRing(z,l){const m=shape('gem',gemColor,[laneX[l],.8,-z],[.48,.58,.43]);rings.push({m,z,l,taken:false})}
 }
-const approach=20, fullLabelDistance=4.4, cruiseSpeed=6;
+const approach=20, fullLabelDistance=4.4;
 let stride=0,resultUntil=0, runSpeed=0, cameraBlend=0;
 const pointOnGate=new T.Vector3();
 function show(m){
@@ -246,7 +246,7 @@ function chooseLane(n){
 }
 function quiz(){
  p=questions[state.question];
- $('question').textContent=state.limit===99?p.a+'＋'+p.b+'＝？':p.a+' ＋ '+p.b+' ＝ ？';
+ $('question').textContent=state.limit===99?p.a+'×'+p.b+'＝？':p.a+' ＋ '+p.b+' ＝ ？';
  $('quizBadge').textContent=(state.limit===99?'ゲキムズ ':'たしざんゲート ')+(state.question+1)+' / '+positions.length;
  $('dots').hidden=state.limit===99;
  $('dots').replaceChildren();
@@ -287,12 +287,13 @@ function finishGate(passedLane){
  $('correction').textContent=correct?'':choice+' を えらんだね';
  const sum=document.createElement('strong');
  sum.textContent=p.c;
- $('equation').replaceChildren(p.a+' ＋ '+p.b+' ＝ ',sum);
+ const formula=state.limit===99?p.a+'×'+p.b+'＝':p.a+' ＋ '+p.b+' ＝ ';
+ $('equation').replaceChildren(formula,sum);
  $('countAgain').hidden=correct||state.limit===99;
  if(!correct){
    $('countAgain').replaceChildren(...$('dots').childNodes);
    const row=document.createElement('div');
-   row.append(p.a+' ＋ '+p.b+' ＝ ',sum.cloneNode(true));
+   row.append(formula,sum.cloneNode(true));
    $('mistakes').append(row);
    $('review').hidden=false;
  }
@@ -349,39 +350,88 @@ window.addEventListener('keydown',e=>{
  if(!canSteer())return;
  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();chooseLane(lane+(e.key==='ArrowLeft'?-1:1))}
 });
-const ringBeam=group(0,0,0);
-ringBeam.visible=false;
+const effects=group(0,0,0);
+effects.visible=false;
 let volley, hp, target, questions;
 function showHealth(value){
  hp=value;
  $('hp').textContent=value;
  $('hpBar').style.transform='scaleX('+(value/target)+')';
 }
-function flyRings(){
- let launched=0,hits=0,active=0;
- for(const shot of volley.shots){
-   if(bossTime<shot.launch)break;
-   launched++;
-   if(bossTime>=shot.hit){hits++;continue}
-   const m=ringBeam.children[active]??shape('gem',gemColor,[0,0,0],[.36,.36,.3],ringBeam);
-   active++;
-   const t=(bossTime-shot.launch)/(shot.hit-shot.launch);
-   const arc=Math.sin(Math.PI*t);
-   m.position.set(hero.position.x*(1-t)+shot.offset*arc,1.3+1.7*t+(reduced?0:1.5*arc),-distance-(end+5-distance)*t);
-   m.rotation.y=reduced?0:arc*.85;
-   m.visible=true;
+const attackNames={shuffle:'ギガスタンプ',rattle:'ボーンタワー',hover:'ブラックホール'};
+function specialMove(){
+ const {power,shots,finish}=volley;
+ const last=shots.filter(s=>bossTime>=s.hit);
+ const hits=last.reduce((n,s)=>n+s.damage,0);
+ const used=shots.reduce((n,s)=>n+(bossTime>=s.launch?s.damage:0),0);
+ const remaining=Math.max(0,captured-used);
+ if(state.rings!==remaining){state.rings=remaining;counter()}
+ const newHp=remainingHp(target,hits);
+ if(newHp!==hp){
+   const damage=hp-newHp;
+   showHealth(newHp);
+   if(!hp)sound.music('done');
+   sound(hp?gait:'win');
+   $('bossText').textContent=attackNames[gait]+'！  −'+damage;
+   if(!reduced)burst(0,3,-end-4,.45+.12*power);
  }
- for(let i=active;i<ringBeam.children.length;i++)ringBeam.children[i].visible=false;
- ringBeam.visible=active>0;
- if(state.rings!==Math.max(0,captured-launched)){
-   state.rings=Math.max(0,captured-launched);
-   counter();
+ // Reuse the same block pool for both renderers.
+ let active=0;
+ function block(color,x,y,z,w,h,d,angle=0){
+   const m=effects.children[active++]??shape('box',color,[0,0,0],[1,1,1],effects);
+   if(!mats.has(color))mats.set(color,new T.MeshStandardMaterial({color}));
+   m.material=mats.get(color);
+   m.position.set(x,y,z);m.scale.set(w,h,d);m.rotation.z=angle;m.visible=true;
  }
- if(hp!==remainingHp(target,hits)){
-   showHealth(remainingHp(target,hits)); if(!hp)sound.music('done');
-   sound(hp?'hit':'win');
-   $('bossText').textContent=hits+'こ ヒット！';
+ const z=-end-5,age=bossTime-(last.at(-1)?.hit??-1);
+ const next=shots[last.length];
+ const wind=next?Math.max(0,1-(next.hit-bossTime)/.53):0;
+ const fade=Math.min(1,bossTime*3,Math.max(0,(finish+.35-bossTime)*3));
+ const pulse=Math.max(0,1-age/.35);
+ const wave=Math.sin(Math.PI*wind);
+ const still=reduced?0:1;
+ if(gait==='shuffle'){
+   const grow=fade*(.10+.075*power)*still;
+   toy.scale.setScalar(1+grow);
+   toy.position.z=grow*.7;
+   toy.position.y+=still*wave*.38;
+   toy.rotation.x=still*(wave*.18-pulse*.85);
+   if(age<.34){
+     const radius=1+(1-pulse)*(1.5+.45*power);
+     for(let i=0;i<12+power*4;i++){
+       const a=i*2*Math.PI/(12+power*4);
+       block(i%2?0xff8420:0xffdf44,Math.cos(a)*radius,.46+pulse*.45,z+Math.sin(a)*radius+1,.65,.18+pulse*.6,.62);
+     }
+   }
+ }else if(gait==='rattle'){
+   toy.rotation.z=still*wave*.23;
+   const rise=Math.max(pulse,Math.max(0,wind*2-1));
+   if(rise>0)for(let i=0;i<power+1;i++)for(const side of [-1,1]){
+     const x=side*(1.07+i*.48),h=rise*(2.7+i*.55);
+     const depth=z+1.35-i*.24;
+     block(0xfff4d4,x,h/2,depth,.28,h,.34);
+     for(const k of [-1,1])block(0xfff9ec,x+k*.15,h,depth,.32,.42,.48);
+     block(0x3ee4ff,x,h*.64,depth,.32,.19,.4);
+   }
+ }else{
+   toy.position.y+=still*fade*.42;
+   const r=fade*(1.55+power*.27+.3*wave);
+   if(r>.02){
+     for(let i=0;i<4;i++)block(0x160d30,0,3,z-1.9,r*1.68,r*1.68,.14,i*Math.PI/8);
+     for(let i=0;i<24;i++){
+       const a=i*Math.PI/12+still*bossTime*2;
+       block(i%3?0xae57ff:0xf09dff,r*Math.cos(a),3+r*Math.sin(a),z-1.65,r*.3,.18,.24,a+Math.PI/2);
+     }
+     for(let i=0;i<4*power;i++){
+       const a=i*2.4-still*bossTime*4,d=r*(1.35-.7*((i/7+still*bossTime)%1));
+       block(i%2?0x63faff:0xff7ccc,d*Math.cos(a),3+d*Math.sin(a),z-1.4,.21,.21,.21,a);
+     }
+   }
+   cloud.scale.setScalar(bossTime<finish?1-still*(wave*.15+pulse*.22):1);
  }
+ if(bossTime<finish)cloud.rotation.z=still*pulse*.14*(last.length%2?1:-1);
+ for(let i=active;i<effects.children.length;i++)effects.children[i].visible=false;
+ effects.visible=active>0;
 }
 function recordKey(){
  return 'sansuu.score.v1.'+document.querySelector('input[name=level]:checked').value;
@@ -486,7 +536,7 @@ function finishBattle(){ if(hp)sound('finish');
  }catch{label='保存できません'}
  $('points').textContent=points+'点　'+label;
 
- ringBeam.visible=false;
+ effects.visible=false;
  $('win').querySelector('h2').textContent=hp===0?'ボスを たおした！':'あと '+hp+'こ だったよ！';
  $('winText').textContent='ダイヤ '+captured+'こ ／ もくひょう '+target+'こ\n'+positions.length+'もん ちゅう '+state.score+'もん せいかい！';
  show('win');
@@ -512,6 +562,7 @@ function frame(dt){
  if(!$('result').hidden && timer>=resultUntil)$('result').hidden=true;
  if(popUntil<timer&&$('pop').textContent)$('pop').textContent='';
  const gate=positions[state.question];
+ const cruiseSpeed=state.limit===99?3.2:6;
  const old=distance;
  if(mode==='run'){
    // Only accelerate between questions, keeping the same time to choose a gate.
@@ -561,7 +612,7 @@ function frame(dt){
      volley=ringVolley(captured,target);
      showHealth(target);
      bossTime=0;
-     $('bossText').textContent=state.rings?volley.size+'こずつ とばすよ！':'おうえんの ダイヤが きたよ！';
+     $('bossText').textContent=state.rings?attackNames[gait]+' Lv.'+volley.power+'！':'おうえんの ダイヤが きたよ！';
      state.rings=captured;
      counter();
    }
@@ -577,6 +628,7 @@ function frame(dt){
  if(moving)stride+=dt*(rattle?19:12)*(mode==='run'?runMultiplier:1);
  const step=moving&&!hover?Math.sin(stride):0;
  toy.position.y=hover?.16+(reduced?0:.11*Math.sin(timer*4)):Math.abs(step)*(rattle?.16:.08);
+ toy.scale.setScalar(1);toy.position.z=0;
  toy.rotation.x=moving&&gait==='shuffle'?-.09:0;
  toy.rotation.z=(moving?(hero.position.x-laneX[lane])*.12:0)+
    (hover&&!reduced?.05*Math.sin(timer*3):step*(rattle?.035:.075));
@@ -595,7 +647,7 @@ function frame(dt){
    const impact=volley.finish;
    const previous=bossTime;
    bossTime+=dt;
-   flyRings();
+   specialMove();
    if(bossTime>=impact && hp>0){
      if(previous<impact)$('bossText').textContent='あと '+hp+'こ で たおせるよ！';
      if(!reduced)cloud.rotation.z=.12*Math.sin((bossTime-impact)*12)*Math.max(0,1-(bossTime-impact)*2);
@@ -645,6 +697,14 @@ function frame(dt){
      label.style.left=(1+pos.x)*50+'%';
      label.style.top=(1-pos.y)*50+'%';
      label.style.width=(44+progress*16)+'px';
+     if(state.limit===99){
+       const width=62+progress*12;
+       const center=field.clientWidth/2;
+       const spacing=Math.min(center-width/2-6,Math.max(width+10,Math.abs(pos.x)*center));
+       label.style.left=(center+(i-1)*spacing)+'px';
+       label.style.width=width+'px';
+       label.style.fontSize=(20+progress*4)+'px';
+     }
    }
  }
  renderer.render(scene,camera);
@@ -702,7 +762,7 @@ function fallbackRenderer(){
      model.updateWorldMatrix(true,true);
      const parts=model===runner?[...model.children,...suits[tier].children]:model.children;
      if(model===runner)suits[tier].updateWorldMatrix(true,true);
-     const pieces=parts.map(mesh=>{
+     const pieces=parts.filter(m=>m.visible).map(mesh=>{
        const center=new T.Vector3().setFromMatrixPosition(mesh.matrixWorld);
        return {mesh,depth:center.applyMatrix4(cam.matrixWorldInverse).z};
      });
@@ -721,11 +781,9 @@ function fallbackRenderer(){
      }
    }
    if(opponent&&end-distance<far-nearest)queue.push([end+5,()=>drawModel(opponent)]);
+   if(effects.visible)queue.push([end+(gait==='hover'?7:3),()=>drawModel(effects)]);
    queue.push([distance,()=>drawModel(runner)]);
    queue.sort((a,b)=>b[0]-a[0]).forEach(o=>o[1]());
-   if(ringBeam.visible)ringBeam.children.forEach((m,i)=>{
-     if(m.visible)diamond(m.position.x,m.position.y,m.position.z,.36);
-   });
    if(particles.visible)spark.forEach(m=>disk(particles.position.x+m.position.x,particles.position.y+m.position.y,particles.position.z+m.position.z,.12*fx,'#'+m.material.color.getHexString()));
  }};
  canvas.dataset.renderer='canvas';

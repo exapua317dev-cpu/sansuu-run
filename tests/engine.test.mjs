@@ -29,11 +29,12 @@ for(const [limit,count] of [[5,3],[10,5],[20,7]]){
  assert.equal(end-positions[count-1],38);
  for(let i=1;i<count;i++)assert.equal(positions[i]-positions[i-1],46);
 }
-for(const rings of [0,1,9,10,11,25,30,99,200,241]){
- const {total,size,shots,finish}=ringVolley(rings);
+for(const rings of [0,1,9,10,11,14,15,25,30,59,60,99,200,241,726]){
+ const {total,power,shots,finish}=ringVolley(rings);
  assert.equal(total,Math.max(1,rings));
- assert.equal(shots.length,total);
- assert.equal(shots.filter(s=>s.launch===shots[0].launch).length,size);
+ assert.equal(shots.length,Math.min(total,power+1));
+ assert.equal(power,rings>=100?4:rings>=60?3:rings>=15?2:1);
+ assert.equal(shots.reduce((n,s)=>n+s.damage,0),total);
  assert(finish<5.4);
  shots.forEach(({launch,hit},i)=>{
    assert(launch<hit);
@@ -49,25 +50,25 @@ for(const [limit,rows,sum,hp] of [[5,42,12,30],[10,66,41,65],[20,90,98,123]]){
 }
 for(const stock of [1,29,30,31,99,220]){
  const {shots,finish}=ringVolley(stock,30);
- assert.equal(shots.length,Math.min(stock,30));
+ const hits=shots.reduce((n,s)=>n+s.damage,0);
+ assert.equal(hits,Math.min(stock,30));
  assert.equal(finish,shots.at(-1).hit);
- if(stock>=30){
-   assert.equal(remainingHp(30,shots.filter(s=>s.hit<=finish-.08).length),1);
-   assert.equal(remainingHp(30,shots.length),0);
- }
+ assert(remainingHp(30,hits-shots.at(-1).damage)>0);
+ assert.equal(remainingHp(30,hits),Math.max(0,30-stock));
 }
 assert.deepEqual([5,10,20].map(limit=>course(limit).runMultiplier),[1,1.15,1.3]);
 assert.equal(course(99).positions.length,10);
 assert.equal(course(99).runMultiplier,1.5);
-assert.equal(bossTarget(99,126,[{c:72}]),149);
+assert.equal(bossTarget(99,126,[{c:9801}]),140);
 let prev='';
 for(let i=0;i<2000;i++){
  const q=problem(99,rng,prev);
- assert(q.a>=11&&q.b>=11&&q.a%10+q.b%10>=10);
- assert(q.c===q.a+q.b&&q.c<=99);
+ assert(q.a>=11&&q.b>=11&&q.a<=99&&q.b<=99);
+ assert(q.c===q.a*q.b&&q.c<=9801);
  assert.equal(new Set(q.numbers).size,3);
- assert(q.numbers.every(n=>n>=30&&n<=99));
- assert(q.numbers.includes(q.c)&&q.numbers.some(n=>Math.abs(n-q.c)===10));
+ assert(q.numbers.every(n=>n>=121&&n<=9801));
+ assert(q.numbers.includes(q.c)&&q.numbers.every(n=>n%10===q.c%10));
+ assert.equal(grade(clean(99),q,q.c).state.rings,60);
  assert.notEqual(q.key,prev);
  prev=q.key;
 }
