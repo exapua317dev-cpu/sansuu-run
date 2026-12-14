@@ -1,12 +1,13 @@
-import {setupSound} from './sound.mjs?v=01ed4e0c5c';
+import {configured,top as onlineTop,submit} from './online.mjs?v=b9a2048dfa';
+import {setupSound} from './sound.mjs?v=b9a2048dfa';
 const sound=setupSound(document.getElementById('sound'));
-import {armor,runners,bosses,reaction} from './cast.mjs?v=01ed4e0c5c';
+import {armor,runners,bosses,reaction} from './cast.mjs?v=b9a2048dfa';
 import * as T from './vendor/three.module.min.js';
-import {bossTarget,remainingHp,ringVolley,course,clean,problem,grade,armorTier} from './engine.mjs?v=01ed4e0c5c';
+import {bossTarget,remainingHp,ringVolley,course,clean,problem,grade,armorTier} from './engine.mjs?v=b9a2048dfa';
 const $=id=>document.getElementById(id), panels=['start','quiz','result','boss','win'];
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const laneX=[-2.38,0,2.38], gateColors=[0xf9b1ca,0xffde87,0xa9ead5], gateCSS=['#f9bbd2','#ffe6a0','#bcefe0'];
-const longest=course(20);
+const longest=course(99);
 let {positions,end,runMultiplier}=course(5);
 let state=clean(), mode='start', lane=1, distance=0, p=null, last='', rings=[], gates=[], timer=0, fx=0, captured=0,bossTime=0,popUntil=0;
 let renderer, gameOk=true;
@@ -185,7 +186,7 @@ function populate(){
   }
   function addRing(z,l){const m=shape('gem',gemColor,[laneX[l],.8,-z],[.48,.58,.43]);rings.push({m,z,l,taken:false})}
 }
-const approach=20, stopAt=4.4, cruiseSpeed=6;
+const approach=20, fullLabelDistance=4.4, cruiseSpeed=6;
 let stride=0,resultUntil=0, runSpeed=0, cameraBlend=0;
 const pointOnGate=new T.Vector3();
 function show(m){
@@ -204,7 +205,23 @@ function counter(){
  count.textContent=state.rings;
  [...$('trail').children].forEach((el,i)=>el.classList.toggle('done',i<state.question||i===positions.length&&mode==='win'))}
 function flash(str){$('pop').textContent=str;popUntil=timer+.85}
+const nickname=$('nickname'),nameKey='sansuu.nickname.v1';
+let playerName;
+try{nickname.value=(localStorage.getItem(nameKey)||'').slice(0,nickname.maxLength)}catch{}
+function saveName(){
+ const name=nickname.value.trim();
+ try{
+   if(name)localStorage.setItem(nameKey,name);
+   else localStorage.removeItem(nameKey);
+ }catch{}
+}
+nickname.addEventListener('input',saveName);
+nickname.addEventListener('keydown',e=>{
+ if(e.key==='Enter'&&!e.isComposing)nickname.blur();
+});
 function begin(){ sound('start');
+ playerName=nickname.value.trim()||'ゲスト';
+ saveName();
  if(!gameOk)return;
  pickCast();
  $('mistakes').replaceChildren();
@@ -229,10 +246,11 @@ function chooseLane(n){
 }
 function quiz(){
  p=questions[state.question];
- $('question').textContent=p.a+' ＋ '+p.b+' ＝ ？';
- $('quizBadge').textContent='たしざんゲート '+(state.question+1)+' / '+positions.length;
+ $('question').textContent=state.limit===99?p.a+'＋'+p.b+'＝？':p.a+' ＋ '+p.b+' ＝ ？';
+ $('quizBadge').textContent=(state.limit===99?'ゲキムズ ':'たしざんゲート ')+(state.question+1)+' / '+positions.length;
+ $('dots').hidden=state.limit===99;
  $('dots').replaceChildren();
- [p.a,p.b].forEach((n,i)=>{
+ if(state.limit!==99)[p.a,p.b].forEach((n,i)=>{
    if(i)$('dots').append(document.createTextNode('＋'));
    const span=document.createElement('span');span.className='dots-row';if(n<=5)span.dataset.small='';
    for(let k=0;k<n;k++)span.append(document.createElement('i'));
@@ -243,7 +261,6 @@ function quiz(){
    const b=document.createElement('span');b.textContent=v;b.style.setProperty('--gate',gateCSS[j]);
    $('answers').append(b);
  });
- $('guide').textContent=$('waitGate').checked?'タップ・ドラッグ　↑ すすむ':'タップ・ドラッグで いどう';
  show('quiz');chooseLane(lane);$('pop').textContent='';
 }
 function moveForward(){
@@ -271,7 +288,7 @@ function finishGate(passedLane){
  const sum=document.createElement('strong');
  sum.textContent=p.c;
  $('equation').replaceChildren(p.a+' ＋ '+p.b+' ＝ ',sum);
- $('countAgain').hidden=correct;
+ $('countAgain').hidden=correct||state.limit===99;
  if(!correct){
    $('countAgain').replaceChildren(...$('dots').childNodes);
    const row=document.createElement('div');
@@ -311,25 +328,16 @@ function laneAt(x,y){
 field.addEventListener('pointerdown',e=>{
  if(!e.isPrimary||e.button!==0||!canSteer()||e.target.closest('button,input,label'))return;
  // In wait mode an upward stroke can start anywhere without changing lane.
- const pending=mode==='quiz'&&$('waitGate').checked;
- gesture={id:e.pointerId,x:e.clientX,y:e.clientY,pending};
+ gesture={id:e.pointerId,x:e.clientX};
  field.setPointerCapture?.(e.pointerId);
- if(!pending)chooseLane(laneAt(e.clientX,e.clientY));
+ chooseLane(laneAt(e.clientX,e.clientY));
 });
 function steer(e){
  if(gesture?.id!==e.pointerId||!canSteer())return;
  const dx=e.clientX-gesture.x;
- const up=gesture.y-e.clientY;
- if(mode==='quiz'&&$('waitGate').checked&&up>=40&&up>Math.abs(dx)){
-   gesture=null;
-   moveForward();
-   return;
- }
- if(Math.abs(dx)>=6 || (gesture.pending&&e.type==='pointerup'&&Math.abs(up)<12)){
-   gesture.pending=false;
+ if(Math.abs(dx)>=6){
    chooseLane(laneAt(e.clientX,e.clientY));
    gesture.x=e.clientX;
-   gesture.y=e.clientY;
  }
 }
 field.addEventListener('pointermove',steer);
@@ -340,7 +348,6 @@ for(const event of ['pointerup','pointercancel','lostpointercapture']){
 window.addEventListener('keydown',e=>{
  if(!canSteer())return;
  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();chooseLane(lane+(e.key==='ArrowLeft'?-1:1))}
- if(e.key==='ArrowUp'&&$('waitGate').checked&&mode==='quiz'&&!(e.target instanceof HTMLButtonElement)){e.preventDefault();moveForward()}
 });
 const ringBeam=group(0,0,0);
 ringBeam.visible=false;
@@ -380,9 +387,76 @@ function recordKey(){
  return 'sansuu.score.v1.'+document.querySelector('input[name=level]:checked').value;
 }
 function readRecord(){
- try{return JSON.parse(localStorage.getItem(recordKey()))||{best:0}}
- catch{return {best:0}}
+ try{
+   const data=JSON.parse(localStorage.getItem(recordKey()));
+   if(Number.isInteger(data?.best)){
+     // Older versions kept only the best and last scores.
+     if(!Array.isArray(data.rows)){
+       data.rows=[...new Set([data.best,data.last])].filter(Number.isInteger).map(points=>({points}));
+     }
+     return data;
+   }
+ }catch{}
+ return {best:0,rows:[]};
 }
+function openRanking(){
+ const level=document.querySelector('input[name=level]:checked').nextElementSibling.firstChild.textContent;
+ $('rankLevel').textContent=level;
+ $('rankTabs').hidden=!configured;
+ showRanks(false);
+ $('ranking').showModal();
+}
+let viewId=0,submission;
+async function showRanks(shared){
+ const request=++viewId;
+ $('localTab').setAttribute('aria-pressed',String(!shared));
+ $('netTab').setAttribute('aria-pressed',String(shared));
+ $('scope').textContent=(shared?'みんな':'このブラウザ')+'の 上位10けん';
+ $('leaders').replaceChildren();
+ $('empty').hidden=false;
+ $('empty').textContent='読み込み中…';
+ let rows;
+ try{
+   rows=shared?await onlineTop(Number(document.querySelector('input[name=level]:checked').value)):readRecord().rows;
+ }catch{
+   if(request===viewId)$('empty').textContent='通信できません。「みんな」で再試行';
+   return;
+ }
+ if(request!==viewId)return;
+ $('empty').textContent='まだ きろくが ないよ';
+ $('empty').hidden=rows.length>0;
+ $('leaders').replaceChildren(...rows.map((row,i)=>{
+   const li=document.createElement('li');
+   const detail=document.createElement('span');
+   detail.textContent=row.date?row.date+'　'+row.runner:'以前のきろく';
+   const score=document.createElement('b');
+   score.textContent=row.points+'点';
+   const who=document.createElement('div');
+   const name=document.createElement('bdi');
+   name.textContent=row.name||'ゲスト';
+   who.append(name,detail);
+   li.append((i+1)+'位',who,score);
+   return li;
+ }));
+}
+$('localTab').onclick=()=>showRanks(false);
+$('netTab').onclick=()=>showRanks(true);
+$('submitRun').onclick=async()=>{
+ const entry=submission;
+ if(!entry)return;
+ const button=$('submitRun');
+ button.disabled=true;
+ button.textContent='送信中…';
+ try{
+   await submit(entry);
+   if(entry===submission)button.textContent='公開しました';
+ }catch{
+   if(entry!==submission)return;
+   button.textContent='通信エラー・再送する';
+   button.disabled=false;
+ }
+};
+document.querySelectorAll('.rankOpen:not(#submitRun)').forEach(button=>button.onclick=openRanking);
 function showRecord(){
  const {best,last}=readRecord();
  $('record').textContent=last===undefined?'':'ベスト '+best+'点・前回 '+last+'点';
@@ -391,11 +465,23 @@ $('levels').addEventListener('change',showRecord);
 showRecord();
 function finishBattle(){ if(hp)sound('finish');
  const points=100*state.score+captured;
+ if(configured&&window.crypto?.randomUUID){
+   submission={p_id:crypto.randomUUID(),p_level:state.limit,p_name:playerName,
+     p_runner:runners[figures.indexOf(runner)].name,p_points:points};
+   $('shareRun').hidden=false;
+   $('notice').textContent='「'+playerName+'」と点数・キャラ・難易度・日付がネットで公開されます。本名は使わないでね。';
+   $('submitRun').disabled=false;
+   $('submitRun').textContent='この記録を公開する';
+ }
  const old=readRecord();
  const best=Math.max(old.best,points);
  let label=points>old.best?'新きろく！':'ベスト '+best+'点';
  try{
-   localStorage.setItem(recordKey(),JSON.stringify({best,last:points}));
+   const entry={points,name:playerName,runner:runners[figures.indexOf(runner)].name,date:new Date().toLocaleDateString('ja-JP')};
+   const rows=[entry,...old.rows].sort((a,b)=>b.points-a.points).slice(0,10);
+   const rank=rows.indexOf(entry)+1;
+   localStorage.setItem(recordKey(),JSON.stringify({best,last:points,rows}));
+   if(rank&&points<=old.best)label='第'+rank+'位！';
    showRecord();
  }catch{label='保存できません'}
  $('points').textContent=points+'点　'+label;
@@ -430,21 +516,15 @@ function frame(dt){
  if(mode==='run'){
    // Only accelerate between questions, keeping the same time to choose a gate.
    const topSpeed=(reduced?6.4:9.1)*runMultiplier;
-   const approachSpeed=$('waitGate').checked?5:cruiseSpeed;
    const blend=gate===undefined?1:T.MathUtils.smoothstep(gate-distance-approach,0,9);
-   runSpeed=T.MathUtils.damp(runSpeed,T.MathUtils.lerp(approachSpeed,topSpeed,blend),9,dt);
+   runSpeed=T.MathUtils.damp(runSpeed,T.MathUtils.lerp(cruiseSpeed,topSpeed,blend),9,dt);
    distance+=dt*runSpeed;
    if(gate!==undefined && distance>=gate-approach)quiz();
  }else if(mode==='quiz'){
-   if($('waitGate').checked){
-     distance=Math.min(gate-stopAt,distance+dt*5);
-   }else{
-     distance+=dt*cruiseSpeed;
-     // Allow the last lane change to settle while still moving.
-     if(distance>=gate-1.6)moveForward();
-   }
+   distance+=dt*cruiseSpeed;
+   if(distance>=gate-1.6)moveForward();
  }else if(mode==='cross'){
-   const speed=$('waitGate').checked||distance>=gate?6.8:cruiseSpeed;
+   const speed=distance>=gate?6.8:cruiseSpeed;
    distance+=dt*speed;
    // Complete even a last-frame lane change at the gate.
    if(old<gate && distance>=gate){
@@ -557,7 +637,7 @@ function frame(dt){
  }
  if(isQuiz){
    camera.updateMatrixWorld();
-   const progress=Math.min(1,(approach-gate+distance)/(approach-stopAt));
+   const progress=Math.min(1,(approach-gate+distance)/(approach-fullLabelDistance));
    $('sign').style.transform='translate(-50%, '+(reduced?0:12*progress)+'%) scale('+(reduced?1:.65+.35*progress)+')';
    for(let i=0;i<3;i++){
      const pos=pointOnGate.set(laneX[i],archHeight,-gate).project(camera);
