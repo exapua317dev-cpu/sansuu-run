@@ -1,9 +1,9 @@
-import {configured,top as onlineTop,submit} from './online.mjs?v=17fa0c08cb';
-import {setupSound} from './sound.mjs?v=17fa0c08cb';
+import {configured,top as onlineTop,submit} from './online.mjs?v=ad2ca253d2';
+import {setupSound} from './sound.mjs?v=ad2ca253d2';
 const sound=setupSound(document.getElementById('sound'));
-import {armor,runners,bosses,reaction} from './cast.mjs?v=17fa0c08cb';
+import {armor,runners,bosses,reaction} from './cast.mjs?v=ad2ca253d2';
 import * as T from './vendor/three.module.min.js';
-import {bossTarget,remainingHp,ringVolley,course,clean,problem,grade,armorTier} from './engine.mjs?v=17fa0c08cb';
+import {bossTarget,remainingHp,ringVolley,course,clean,problem,grade,armorTier} from './engine.mjs?v=ad2ca253d2';
 const $=id=>document.getElementById(id), panels=['start','quiz','result','boss','win'];
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const laneX=[-2.38,0,2.38], gateColors=[0xf9b1ca,0xffde87,0xa9ead5], gateCSS=['#f9bbd2','#ffe6a0','#bcefe0'];
@@ -246,11 +246,11 @@ function chooseLane(n){
 }
 function quiz(){
  p=questions[state.question];
- $('question').textContent=state.limit===99?p.a+'×'+p.b+'＝？':p.a+' ＋ '+p.b+' ＝ ？';
- $('quizBadge').textContent=(state.limit===99?'ゲキムズ ':'たしざんゲート ')+(state.question+1)+' / '+positions.length;
- $('dots').hidden=state.limit===99;
+ $('question').textContent=state.limit>=29?p.a+'×'+p.b+'＝？':p.a+' ＋ '+p.b+' ＝ ？';
+ $('quizBadge').textContent=(state.limit===99?'鬼 ':state.limit===29?'ゲキムズ ':'たしざんゲート ')+(state.question+1)+' / '+positions.length;
+ $('dots').hidden=state.limit>=29;
  $('dots').replaceChildren();
- if(state.limit!==99)[p.a,p.b].forEach((n,i)=>{
+ if(state.limit<29)[p.a,p.b].forEach((n,i)=>{
    if(i)$('dots').append(document.createTextNode('＋'));
    const span=document.createElement('span');span.className='dots-row';if(n<=5)span.dataset.small='';
    for(let k=0;k<n;k++)span.append(document.createElement('i'));
@@ -287,9 +287,9 @@ function finishGate(passedLane){
  $('correction').textContent=correct?'':choice+' を えらんだね';
  const sum=document.createElement('strong');
  sum.textContent=p.c;
- const formula=state.limit===99?p.a+'×'+p.b+'＝':p.a+' ＋ '+p.b+' ＝ ';
+ const formula=state.limit>=29?p.a+'×'+p.b+'＝':p.a+' ＋ '+p.b+' ＝ ';
  $('equation').replaceChildren(formula,sum);
- $('countAgain').hidden=correct||state.limit===99;
+ $('countAgain').hidden=correct||state.limit>=29;
  if(!correct){
    $('countAgain').replaceChildren(...$('dots').childNodes);
    const row=document.createElement('div');
@@ -449,10 +449,13 @@ function readRecord(){
  }catch{}
  return {best:0,rows:[]};
 }
+let extraOnline=false;
+if(configured)onlineTop(29).then(()=>{extraOnline=true}).catch(()=>{});
+function onlineReady(level){return configured&&(level!==29||extraOnline)}
 function openRanking(){
  const level=document.querySelector('input[name=level]:checked').nextElementSibling.firstChild.textContent;
  $('rankLevel').textContent=level;
- $('rankTabs').hidden=!configured;
+ $('rankTabs').hidden=!onlineReady(Number(document.querySelector('input[name=level]:checked').value));
  showRanks(false);
  $('ranking').showModal();
 }
@@ -515,7 +518,8 @@ $('levels').addEventListener('change',showRecord);
 showRecord();
 function finishBattle(){ if(hp)sound('finish');
  const points=100*state.score+captured;
- if(configured&&window.crypto?.randomUUID){
+ $('shareRun').hidden=true;
+ if(onlineReady(state.limit)&&window.crypto?.randomUUID){
    submission={p_id:crypto.randomUUID(),p_level:state.limit,p_name:playerName,
      p_runner:runners[figures.indexOf(runner)].name,p_points:points};
    $('shareRun').hidden=false;
@@ -562,7 +566,7 @@ function frame(dt){
  if(!$('result').hidden && timer>=resultUntil)$('result').hidden=true;
  if(popUntil<timer&&$('pop').textContent)$('pop').textContent='';
  const gate=positions[state.question];
- const cruiseSpeed=state.limit===99?3.2:6;
+ const cruiseSpeed=state.limit>=29?3.2:6;
  const old=distance;
  if(mode==='run'){
    // Only accelerate between questions, keeping the same time to choose a gate.
@@ -697,7 +701,7 @@ function frame(dt){
      label.style.left=(1+pos.x)*50+'%';
      label.style.top=(1-pos.y)*50+'%';
      label.style.width=(44+progress*16)+'px';
-     if(state.limit===99){
+     if(state.limit>=29){
        const width=62+progress*12;
        const center=field.clientWidth/2;
        const spacing=Math.min(center-width/2-6,Math.max(width+10,Math.abs(pos.x)*center));

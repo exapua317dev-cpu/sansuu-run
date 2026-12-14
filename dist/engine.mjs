@@ -1,20 +1,21 @@
 export function course(limit){
- const count={5:3,10:5,20:7,99:10}[limit];
+ const count={5:3,10:5,20:7,29:10,99:10}[limit];
  if(!count)throw new RangeError('Unknown difficulty');
  const positions=Array.from({length:count},(_,i)=>39+46*i);
- return {runMultiplier:{5:1,10:1.15,20:1.3,99:1.5}[limit],positions,end:positions[count-1]+38};
+ return {runMultiplier:{5:1,10:1.15,20:1.3,29:1.4,99:1.5}[limit],positions,end:positions[count-1]+38};
 }
 export const clean = (limit=5) => ({limit, question:0, score:0, rings:0});
 export function problem(limit, random=Math.random, prev='') {
-  const multiply=limit===99;
+  const multiply=limit===29||limit===99;
   let a,b,c,pool;
   if(multiply){
     a=11+Math.floor(random()*89);
-    b=11+Math.floor(random()*89);
-    if(a+'×'+b===prev)b=b===99?11:b+1;
+    const [min,max]=limit===29?[2,9]:[11,99];
+    b=min+Math.floor(random()*(max-min+1));
+    if(a+'×'+b===prev)b=b===max?min:b+1;
     c=a*b;
     // Nearby choices share the units digit so it cannot give away the answer.
-    pool=[-100,-20,-10,10,20,100].map(d=>c+d).filter(n=>n>=121&&n<=9801);
+    pool=[-100,-20,-10,10,20,100].map(d=>c+d).filter(n=>n>=11*min&&n<=99*max);
   }else{
     const min=limit===20?11:limit===10?6:2;
     const choices=[];
@@ -31,7 +32,7 @@ export function problem(limit, random=Math.random, prev='') {
   for(let i=2;i>0;i--){const j=Math.floor(random()*(i+1));[numbers[i],numbers[j]]=[numbers[j],numbers[i]]}
   return {a,b,c,numbers,key:a+(multiply?'×':'+')+b};
 }
-const reward=(limit,q)=>limit===99?60:q.c;
+const reward=(limit,q)=>limit===29||limit===99?60:q.c;
 export function grade(state, p, answer){
   const correct=p.c===answer;
   const rings=Math.max(0,state.rings+(correct?reward(state.limit,p):-1));
@@ -56,7 +57,7 @@ export function ringVolley(rings,target=Infinity){
 // Count parallel rings as alternatives, then add the possible rewards for this run.
 export function bossTarget(limit,rows,questions){
  const maximum=rows+questions.reduce((sum,q)=>sum+reward(limit,q),0);
- const percent={5:55,10:60,20:65,99:75}[limit];
+ const percent={5:55,10:60,20:65,29:70,99:75}[limit];
  return Math.ceil(maximum*percent/100);
 }
 export const remainingHp=(target,hits)=>Math.max(0,target-hits);

@@ -72,3 +72,19 @@ for(let i=0;i<2000;i++){
  assert.notEqual(q.key,prev);
  prev=q.key;
 }
+assert.equal(course(29).positions.length,10);
+assert.equal(course(29).runMultiplier,1.4);
+assert.equal(bossTarget(29,126,Array(10).fill({c:891})),509);
+for(const random of [rng,()=>0,()=>.999999]){
+ let previous='';
+ for(let i=0;i<1000;i++){
+   const q=problem(29,random,previous);
+   assert(q.a>=11&&q.a<=99&&q.b>=2&&q.b<=9);
+   assert.equal(q.c,q.a*q.b);
+   assert.equal(new Set(q.numbers).size,3);
+   assert(q.numbers.includes(q.c)&&q.numbers.every(n=>n>=22&&n<=891));
+   assert.notEqual(q.key,previous);
+   assert.equal(grade(clean(29),q,q.c).state.rings,60);
+   previous=q.key;
+ }
+}
