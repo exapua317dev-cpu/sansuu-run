@@ -195,3 +195,7 @@ h1 span{color:#ad4716}
 #shareRun button:disabled{opacity:.7}
 
 #levels #oni input:not(:checked)+span{background:#5a202b;box-shadow:inset 0 3px #a53b44}
+
+/* Return to the game picker, visible before and after a run. */
+.card .hubLink{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:44px;padding:0 12px;color:#20471e;font-weight:800;text-decoration:underline;text-underline-offset:.2em}
+.card .hubLink:focus-visible{outline:3px solid #236bb2;outline-offset:2px}

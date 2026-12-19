@@ -1,9 +1,9 @@
-import {configured,top as onlineTop,submit} from './online.mjs?v=ad2ca253d2';
-import {setupSound} from './sound.mjs?v=ad2ca253d2';
+import {configured,top as onlineTop,submit} from './online.mjs?v=31f49e2cac';
+import {setupSound} from './sound.mjs?v=31f49e2cac';
 const sound=setupSound(document.getElementById('sound'));
-import {armor,runners,bosses,reaction} from './cast.mjs?v=ad2ca253d2';
+import {armor,runners,bosses,reaction} from './cast.mjs?v=31f49e2cac';
 import * as T from './vendor/three.module.min.js';
-import {bossTarget,remainingHp,ringVolley,course,clean,problem,grade,armorTier} from './engine.mjs?v=ad2ca253d2';
+import {bossTarget,remainingHp,ringVolley,course,clean,problem,grade,armorTier} from './engine.mjs?v=31f49e2cac';
 const $=id=>document.getElementById(id), panels=['start','quiz','result','boss','win'];
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const laneX=[-2.38,0,2.38], gateColors=[0xf9b1ca,0xffde87,0xa9ead5], gateCSS=['#f9bbd2','#ffe6a0','#bcefe0'];
